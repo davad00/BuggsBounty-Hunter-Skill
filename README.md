@@ -1,0 +1,164 @@
+# BuggsBounty-Hunter-Skill
+
+An agent skill for authorized bug bounty and web, API and mobile security testing. It gives your AI coding agent a hunting workflow, per-vulnerability playbooks, a proof gate that rejects unverified findings, and a searchable library of disclosed reports.
+
+It works with any agent that supports the `SKILL.md` format: Kiro, Claude Code, Codex and similar.
+
+> **Authorized testing only.** Use this on programs and assets you are permitted to test, and follow each program's scope, rate limits and safe-harbor rules. The skill is built to stop unverified or inflated reports, not to automate attacks.
+
+## What you get
+
+- **A hunting workflow**: scope, threat model, recon, hypothesis, brocard triage, prior art, manual test, proof gate, false-positive gates, variant hunt, report, fix retest.
+- **13 core playbooks plus 3 more**: XSS, IDOR, SSRF, SQL/NoSQL injection, RCE, OAuth/JWT/SAML, CSRF/CORS, smuggling and cache, race conditions, API/GraphQL, cloud and secrets, mobile, XXE/traversal/prototype pollution, plus Firebase/BaaS, insecure defaults, and CI/GitHub Actions with AI agents.
+- **Proof gate**: reproduce by hand with a control, explain the mechanism, claim only demonstrated impact. `scripts/proof-gate.mjs` lints a report for missing sections, slop wording and unfilled placeholders.
+- **Comprehension interview**: the agent asks you to explain the bug before a report is called ready.
+- **Trail of Bits practices**: threat model first, vulnerability triage brocards, false-positive gates, variant analysis, three-arm fix verification, differential review, MCP and agent attack surface, CVSS v4.0.
+- **Prior-art search** (built locally, see below): about 15,000 disclosed HackerOne reports, 4,000+ writeup links and 460+ tools.
+- **Vendored companion skills**: 19 Trail of Bits plugins and OpenAI's `security-threat-model`, unmodified, with licenses.
+
+## Install
+
+You need `git` and Node 18+ (Node is only for the helper scripts).
+
+### Kiro
+
+```bash
+# all workspaces (user level)
+git clone https://github.com/davad00/BuggsBounty-Hunter-Skill ~/.kiro/skills/BuggsBounty-Hunter-Skill
+# or one workspace
+git clone https://github.com/davad00/BuggsBounty-Hunter-Skill .kiro/skills/BuggsBounty-Hunter-Skill
+```
+
+### Claude Code
+
+```bash
+git clone https://github.com/davad00/BuggsBounty-Hunter-Skill ~/.claude/skills/BuggsBounty-Hunter-Skill
+# or inside a project
+git clone https://github.com/davad00/BuggsBounty-Hunter-Skill .claude/skills/BuggsBounty-Hunter-Skill
+```
+
+### Codex
+
+```bash
+git clone https://github.com/davad00/BuggsBounty-Hunter-Skill ~/.codex/skills/BuggsBounty-Hunter-Skill
+```
+
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/davad00/BuggsBounty-Hunter-Skill "$HOME\.kiro\skills\BuggsBounty-Hunter-Skill"
+# Claude Code: "$HOME\.claude\skills\BuggsBounty-Hunter-Skill"
+# Codex:       "$HOME\.codex\skills\BuggsBounty-Hunter-Skill"
+```
+
+Restart or reload your agent so it rediscovers skills. Then ask for it by task, for example:
+
+> Use the bug bounty skill. I am testing `app.example.com` under the Example program (scope: ... ). Help me threat-model it and test the invoice API for access control bugs.
+
+### Update
+
+```bash
+git -C ~/.kiro/skills/BuggsBounty-Hunter-Skill pull
+```
+
+## Step 2 (recommended): download the prior-art data
+
+The disclosed-report and writeup data comes from third-party sources, so it is **not included in this repository**. You download it once, onto your machine:
+
+```bash
+cd ~/.kiro/skills/BuggsBounty-Hunter-Skill     # your install folder
+node scripts/setup-data.mjs                    # everything (about 100 MB download, needs npm)
+node scripts/setup-data.mjs --h1-only          # only the HackerOne reports CSV (small)
+node scripts/setup-data.mjs --dataset-only     # only the writeup and tool links
+```
+
+What it fetches:
+
+| Data | Source | Used by |
+|---|---|---|
+| HackerOne disclosed reports (15k rows) | `reddelexc/hackerone-reports` `data.csv` | `scripts/search-h1.mjs` |
+| Writeup links, tool list, text excerpts | `huggingface.co/datasets/0xn0cta/bugbounty-hunter-v1` (parquet) | `scripts/search-dataset.mjs` |
+
+Manual alternative: follow `scripts/rebuild/README.md`. The skill still works without this data, only the search commands need it. If a search script prints `Data not found`, run the setup command.
+
+Search examples:
+
+```bash
+node scripts/search-h1.mjs "ssrf" --type ssrf --min-bounty 1000 --limit 20
+node scripts/search-dataset.mjs links "graphql"
+node scripts/search-dataset.mjs tools "subdomain"
+```
+
+## Optional: companion skills
+
+Unmodified copies live in `vendor/` and are loaded only when their phase comes up. `vendor/README.md` lists what each is for. To get the latest versions:
+
+```bash
+node scripts/sync-companions.mjs            # refresh vendor/ from upstream
+```
+
+Or install the full Trail of Bits marketplace into your agent:
+
+```bash
+# Claude Code
+/plugin marketplace add trailofbits/skills
+# Codex
+codex plugin marketplace add trailofbits/skills
+codex plugin add patching-bugs@trailofbits
+```
+
+Some vendored plugins use Python (`uv`) or shell scripts, and `firebase-apk-scanner` sends real requests. Read a script before running it and only run scanners against in-scope assets.
+
+## How it works
+
+```
+Scope -> Threat model -> Recon -> Hypothesis -> Brocard triage -> Prior art
+      -> Manual test (with control) -> Proof gate -> False-positive gates
+      -> Comprehension interview -> Variant hunt -> Report + lint -> Retest the fix
+```
+
+Lint a report before submitting:
+
+```bash
+node scripts/proof-gate.mjs my-report.md
+```
+
+The lint checks completeness and slop. It cannot tell whether a bug is real. That part is the manual gate in `references/validation-and-proof.md`.
+
+## Repository layout
+
+```
+SKILL.md                      entry point the agent reads
+references/
+  methodology.md              scope, recon, hypotheses, impact, reporting
+  validation-and-proof.md     proof gate and comprehension interview
+  report-template.md          report structure (checked by proof-gate)
+  threat-model.md, triage-brocards.md, false-positive-verification.md,
+  variant-analysis.md, fix-verification-and-patching.md,
+  differential-review.md, mcp-and-agent-security.md, cvss-v4.md,
+  trailofbits-philosophy.md   Trail of Bits practices, adapted
+  tools-library.md            tools by task
+  vulns/                      16 per-class playbooks
+  data/                       generated locally by setup-data.mjs
+scripts/                      proof-gate, searches, setup-data, sync-companions, rebuild/
+vendor/                       unmodified third-party skills with licenses
+```
+
+## Troubleshooting
+
+- **Skill not found**: check the folder is directly under your agent's `skills/` directory and contains `SKILL.md`. Reload the agent.
+- **`Data not found`**: run `node scripts/setup-data.mjs`.
+- **Setup fails on npm**: install Node 18+ with npm, or use the manual steps in `scripts/rebuild/README.md`.
+- **Skill name**: the frontmatter name is `buggsbounty-hunter-skill` (lowercase, as most agents require). The repository and folder use `BuggsBounty-Hunter-Skill`.
+
+## Credits and licenses
+
+- Original content in this repository: MIT, see `LICENSE`.
+- `vendor/trailofbits-skills/`: [trailofbits/skills](https://github.com/trailofbits/skills), CC BY-SA 4.0, by Trail of Bits. Several files in `references/` adapt their ideas and name the source skill.
+- `vendor/openai-security-threat-model/`: [openai/skills](https://github.com/openai/skills), Apache-2.0.
+- Brocards: William Woodruff, [vulnbrocards.com](https://vulnbrocards.com/).
+- Downloaded data is subject to its own sources' terms. See `NOTICE.md`.
+
+## Contributing
+
+Issues and pull requests are welcome: new playbooks, corrections, and false-positive patterns you have seen. Keep claims verifiable and follow the style of the existing playbooks (mechanism, where to look, how to confirm, legitimate impact, false positives).

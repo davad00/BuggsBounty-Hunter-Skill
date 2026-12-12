@@ -1,0 +1,14 @@
+# local workspace mirror used by Kiro
+.kiro/
+
+# downloaded third-party data (built by scripts/setup-data.mjs)
+references/data/*
+!references/data/README.md
+
+# scratch
+node_modules/
+full.json
+h1.csv
+*.log
+.DS_Store
+Thumbs.db
