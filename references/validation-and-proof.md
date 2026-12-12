@@ -78,9 +78,11 @@ Delete or fix any of these:
 - If a chain is needed, prove the chain or report the links separately.
 - Downgrade honestly if the preconditions are unrealistic. A well-explained medium builds more credibility than an inflated critical.
 
-## Comprehension interview (agent runs this with the user before marking a report ready)
+## Explanation gate (agent self-check; human verifies before submission)
 
-A lint cannot tell whether the person submitting understands the bug. Before calling a finding ready, the agent asks the user these questions, one at a time, and waits for the user's own answers. The agent does not supply the answers.
+This gate replaces the earlier blocking interview. It does not stop research or drafting. The agent answers the questions below, with evidence, and a human or independent reviewer verifies the answers before the report can reach `human_verified`. The full procedure is in `references/explanation-gate.md`.
+
+The questions the agent answers:
 
 1. In your words, which component makes the wrong decision, and what does it get wrong?
 2. Change one thing in the request. What would you expect to happen, and why? (Predict, then test.)
@@ -95,9 +97,9 @@ A lint cannot tell whether the person submitting understands the bug. Before cal
    - OAuth/JWT: which value does the server trust that the client controls?
    - Race: what is the check, what is the use, and how wide is the window?
 
-If an answer is missing or wrong, mark the finding "not ready", explain the gap, and suggest what to read or test. The agent may teach the concept, then re-ask a differently worded question. The goal is that the person can defend the report without the assistant.
+If a verifier finds an answer missing or wrong, the explanation status stays `agent_answered`, the report cannot reach `human_verified`, and the gap is written into `unknowns`. Research and drafting continue.
 
-Scope note: the playbooks cover web, API, mobile and cloud findings. Internal network and Active Directory techniques (for example resource-based constrained delegation) are not covered. The comprehension interview applies to them as well, but the user must supply the technical detail.
+Scope note: the playbooks cover web, API, mobile and cloud findings. Internal network and Active Directory techniques (for example resource-based constrained delegation) are not covered. For those, the human must supply the technical detail for the verification step.
 
 ## Final self-check before submitting (answer in writing)
 
