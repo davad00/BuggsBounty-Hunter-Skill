@@ -15,7 +15,7 @@ const rebuild = path.join(root, 'scripts', 'rebuild');
 const h1Only = process.argv.includes('--h1-only');
 const dsOnly = process.argv.includes('--dataset-only');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-data-'));
-const run = (cmd, args) => execFileSync(cmd, args, { cwd: tmp, stdio: 'inherit', shell: process.platform === 'win32' });
+const run = (cmd, args) => execFileSync(cmd, args, { cwd: tmp, stdio: 'inherit', shell: cmd === 'npm' && process.platform === 'win32' });
 
 try {
   fs.mkdirSync(path.join(root, 'references', 'data'), { recursive: true });
@@ -24,7 +24,7 @@ try {
     const r = await fetch('https://raw.githubusercontent.com/reddelexc/hackerone-reports/master/data.csv');
     if (!r.ok) throw new Error('h1 csv download failed: HTTP ' + r.status);
     fs.writeFileSync(path.join(tmp, 'h1.csv'), Buffer.from(await r.arrayBuffer()));
-    run('node', [JSON.stringify(path.join(rebuild, 'h1.mjs'))]);
+    run('node', [path.join(rebuild, 'h1.mjs')]);
   }
   if (!h1Only) {
     console.log('Installing hyparquet (parquet reader) in a temp folder ...');
@@ -33,7 +33,7 @@ try {
     fs.copyFileSync(path.join(rebuild, 'fetch-dataset.mjs'), path.join(tmp, 'fetch-dataset.mjs'));
     console.log('Downloading bugbounty-hunter-v1 (about 70 MB) ...');
     run('node', ['fetch-dataset.mjs']);
-    run('node', [JSON.stringify(path.join(rebuild, 'build.mjs'))]);
+    run('node', [path.join(rebuild, 'build.mjs')]);
   }
   console.log('\nDone. Data written to references/data/. Try: node scripts/search-h1.mjs "ssrf" --limit 5');
 } finally {
