@@ -18,9 +18,39 @@ It works with any agent that supports the `SKILL.md` format: Kiro, Claude Code, 
 
 ## Install
 
-You need `git` and Node 18+ (Node is only for the helper scripts and data setup).
+### Quick install (recommended): `skills` CLI
 
-### Kiro
+The [`skills` CLI](https://github.com/vercel-labs/skills) installs into Kiro, Claude Code, Codex, Cursor and dozens of other agents. It asks which agents to use. The CLI needs Node.js 22.20 or later (or Bun).
+
+```bash
+# npm
+npx skills add davad00/BuggsBounty-Hunter-Skill
+
+# Bun
+bunx skills add davad00/BuggsBounty-Hunter-Skill
+
+# pnpm
+pnpm dlx skills add davad00/BuggsBounty-Hunter-Skill
+```
+
+Useful options (same for all three runners):
+
+```bash
+npx skills add davad00/BuggsBounty-Hunter-Skill -g                 # user-wide instead of this project
+npx skills add davad00/BuggsBounty-Hunter-Skill -a kiro claude-code # pick agents
+npx skills add davad00/BuggsBounty-Hunter-Skill --copy             # copy files instead of symlinking
+npx skills list                                                     # show what is installed and where
+npx skills update                                                   # update later
+npx skills remove buggsbounty-hunter-skill                          # uninstall
+```
+
+The skill's name inside the CLI is `buggsbounty-hunter-skill`. Run `npx skills list` to see its install folder, then use that folder for the data setup step below.
+
+### Manual install with git
+
+You need `git` and Node 18+ (or Bun) for the helper scripts and data setup.
+
+#### Kiro
 
 ```bash
 # all workspaces (user level)
@@ -29,7 +59,7 @@ git clone https://github.com/davad00/BuggsBounty-Hunter-Skill ~/.kiro/skills/Bug
 git clone https://github.com/davad00/BuggsBounty-Hunter-Skill .kiro/skills/BuggsBounty-Hunter-Skill
 ```
 
-### Claude Code
+#### Claude Code
 
 ```bash
 git clone https://github.com/davad00/BuggsBounty-Hunter-Skill ~/.claude/skills/BuggsBounty-Hunter-Skill
@@ -37,13 +67,13 @@ git clone https://github.com/davad00/BuggsBounty-Hunter-Skill ~/.claude/skills/B
 git clone https://github.com/davad00/BuggsBounty-Hunter-Skill .claude/skills/BuggsBounty-Hunter-Skill
 ```
 
-### Codex
+#### Codex
 
 ```bash
 git clone https://github.com/davad00/BuggsBounty-Hunter-Skill ~/.codex/skills/BuggsBounty-Hunter-Skill
 ```
 
-### Windows (PowerShell)
+#### Windows (PowerShell)
 
 ```powershell
 git clone https://github.com/davad00/BuggsBounty-Hunter-Skill "$HOME\.kiro\skills\BuggsBounty-Hunter-Skill"
@@ -57,6 +87,8 @@ Restart or reload your agent so it rediscovers skills. Then ask for it by task, 
 
 ### Update
 
+With the `skills` CLI: `npx skills update`. With git:
+
 ```bash
 git -C ~/.kiro/skills/BuggsBounty-Hunter-Skill pull
 ```
@@ -68,6 +100,7 @@ The disclosed-report and writeup data comes from third-party sources, so it is *
 ```bash
 cd ~/.kiro/skills/BuggsBounty-Hunter-Skill     # your install folder
 node scripts/setup-data.mjs                    # everything (about 100 MB download, needs tar)
+# Bun works the same: bun scripts/setup-data.mjs
 node scripts/setup-data.mjs --h1-only          # only the HackerOne reports CSV (small)
 node scripts/setup-data.mjs --dataset-only     # only the writeup and tool links
 ```
@@ -79,7 +112,7 @@ What it fetches:
 | HackerOne disclosed reports (15k rows) | `reddelexc/hackerone-reports` `data.csv` | `scripts/search-h1.mjs` |
 | Writeup links, tool list, text excerpts | `huggingface.co/datasets/0xn0cta/bugbounty-hunter-v1` (parquet) | `scripts/search-dataset.mjs` |
 
-Manual alternative: follow `scripts/rebuild/README.md`. The skill still works without this data, only the search commands need it. If a search script prints `Data not found`, run the setup command.
+Manual alternative: follow `scripts/rebuild/README.md`. If you installed with the `skills` CLI, run these from the folder shown by `npx skills list` (for a project install this is usually `.agents/skills/buggsbounty-hunter-skill`). The skill still works without this data, only the search commands need it. If a search script prints `Data not found`, run the setup command.
 
 Search examples:
 
@@ -147,6 +180,7 @@ vendor/                       unmodified third-party skills with licenses
 ## Troubleshooting
 
 - **Skill not found**: check the folder is directly under your agent's `skills/` directory and contains `SKILL.md`. Reload the agent.
+- **`npx skills` fails on an old Node**: the CLI needs Node.js 22.20+. Use `bunx skills add ...`, upgrade Node, or use the manual git install.
 - **`Data not found`**: run `node scripts/setup-data.mjs`.
 - **Setup fails**: it needs Node 18+, internet access and `tar` (built into Windows 10+, macOS and Linux). Otherwise use the manual steps in `scripts/rebuild/README.md`.
 - **Skill name**: the frontmatter name is `buggsbounty-hunter-skill` (lowercase, as most agents require). The repository and folder use `BuggsBounty-Hunter-Skill`.
