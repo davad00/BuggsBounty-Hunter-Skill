@@ -18,7 +18,7 @@ It works with any agent that supports the `SKILL.md` format: Kiro, Claude Code, 
 
 ## Install
 
-You need `git` and Node 18+ (Node is only for the helper scripts).
+You need `git` and Node 18+ (Node is only for the helper scripts and data setup).
 
 ### Kiro
 
@@ -67,7 +67,7 @@ The disclosed-report and writeup data comes from third-party sources, so it is *
 
 ```bash
 cd ~/.kiro/skills/BuggsBounty-Hunter-Skill     # your install folder
-node scripts/setup-data.mjs                    # everything (about 100 MB download, needs npm)
+node scripts/setup-data.mjs                    # everything (about 100 MB download, needs tar)
 node scripts/setup-data.mjs --h1-only          # only the HackerOne reports CSV (small)
 node scripts/setup-data.mjs --dataset-only     # only the writeup and tool links
 ```
@@ -148,7 +148,7 @@ vendor/                       unmodified third-party skills with licenses
 
 - **Skill not found**: check the folder is directly under your agent's `skills/` directory and contains `SKILL.md`. Reload the agent.
 - **`Data not found`**: run `node scripts/setup-data.mjs`.
-- **Setup fails on npm**: install Node 18+ with npm, or use the manual steps in `scripts/rebuild/README.md`.
+- **Setup fails**: it needs Node 18+, internet access and `tar` (built into Windows 10+, macOS and Linux). Otherwise use the manual steps in `scripts/rebuild/README.md`.
 - **Skill name**: the frontmatter name is `buggsbounty-hunter-skill` (lowercase, as most agents require). The repository and folder use `BuggsBounty-Hunter-Skill`.
 
 ## Credits and licenses
