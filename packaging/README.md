@@ -11,7 +11,9 @@ node scripts/finding.mjs status ../bb-example
 
 Read the generated `REPORT.md` beside its source exhibit. The example is a fictional local record with two claims and no approvals. For a real case, work outside the installed directory. Create a new draft with `node scripts/finding.mjs init ../BB-0001`, then follow [finding layout](references/finding-layout.md).
 
-Run `node benchmark/workflow.mjs` to exercise 22 real CLI checks on temporary fictional records. This measures the installed tools, not a model. For the separate 30-case review exercise, see the [benchmark guide](https://github.com/davad00/BuggsBounty-Hunter-Skill/tree/v3.1.0/benchmark). The answer key is not part of this installation.
+For one structured record, run `node scripts/finding.mjs inspect record.json`. See [inspection examples](references/inspection.md) for the five supported formats. CVSS 3.1 base and 4.0 scores are computed locally. The bundled FIRST calculator's [BSD license](scripts/lib/first/LICENSE) is included.
+
+Run `node benchmark/workflow.mjs` to test the installed tools using temporary fictional records. See [without skill vs. with skill](https://github.com/davad00/BuggsBounty-Hunter-Skill/tree/v3.2.0/benchmark/ab) for the model comparison.
 
 Example prompt:
 

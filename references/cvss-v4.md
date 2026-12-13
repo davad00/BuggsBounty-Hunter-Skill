@@ -1,6 +1,6 @@
 # CVSS v4.0 scoring practice
 
-Adapted from the Trail of Bits `cvss-scoring` skill (vendored, with metric definitions and worked examples in `vendor/trailofbits-skills/plugins/cvss-scoring/skills/cvss-scoring/references/`). The numeric score comes from the official FIRST calculator, not from mental arithmetic: v4.0 uses a lookup table. Provide the vector and the calculator link with the vector applied (https://www.first.org/cvss/calculator/4.0).
+Adapted from the Trail of Bits `cvss-scoring` skill (vendored, with metric definitions and worked examples in `vendor/trailofbits-skills/plugins/cvss-scoring/skills/cvss-scoring/references/`). The skill ships a pinned copy of the official FIRST calculator. Use `node scripts/finding.mjs inspect <record.json>` with the [vector record format](inspection.md#cvss); the linter independently recalculates the score. Use `score_source: first-offline` for a local result or `first-calculator` for an existing FIRST calculator record. The vector, score and source must agree.
 
 Programs differ. If the program requires CVSS v3.1, use it and say so. Otherwise prefer v4.0. `scripts/proof-gate.mjs` accepts both.
 

@@ -63,7 +63,7 @@ claims:
 
 Use unique IDs, a classification (`observed`, `inferred`, `unverified`, `contradicted`), a matching environment, confidence (`low`, `medium`, `high`), a limitations list and `review_status: pending`. The decision importer sets `supported` or `returned`. Every inference must state a limit. Use exact 1-based inclusive lines such as `"2"` or `"3-5"`. A citation is not a content judgment. A reviewer must compare statement and passage.
 
-At least one observation is required for evidence completeness. Keep unresolved items in the draft until recorded in `unknowns` and `Not Verified`; never erase contradictory evidence. Each recorded evidence file must support a citation before freezing. Keep unrelated working material private. Fill all report sections, including the same CVSS vector as in the YAML. Updating report or delivery state does not require editing the technical snapshot.
+At least one observation is required for evidence completeness. Keep unresolved items in the draft until recorded in `unknowns` and `Not Verified`; never erase contradictory evidence. Each recorded evidence file must support a citation before freezing. Keep unrelated working material private. Fill all report sections, including the same CVSS vector as in the YAML. Both versions are recalculated locally; use [inspection](inspection.md) for a score or a comparison before drafting. Updating report or delivery state does not require editing the technical snapshot.
 
 ## Sync and inspect
 
