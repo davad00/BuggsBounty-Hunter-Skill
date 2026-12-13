@@ -100,6 +100,40 @@ Try asking your agent:
 
 > Review these redacted records. Cite the exact lines behind each claim, identify conflicting evidence, and suggest the narrowest wording the evidence supports.
 
+## Optional datasets
+
+Use the local reference library to compare a draft with published reports, find related writeups and check for prior disclosures. These tools are in the **full repository**, not the standalone ZIP. If you installed via Vercel Skills, use `npx skills list` to locate the folder containing `scripts/setup-data.mjs`.
+
+| Source | Local reference material |
+|---|---|
+| [HackerOne disclosed reports](https://github.com/reddelexc/hackerone-reports) | About 15,000 report titles, program names, links, weaknesses and bounty amounts |
+| [BugBounty Hunter v1](https://huggingface.co/datasets/0xn0cta/bugbounty-hunter-v1) | About 4,200 writeup links, 460 tool references and 4,000 filtered excerpts |
+
+### Download and index
+
+From the repository root, choose one command. Full setup needs Node.js, `tar`, internet access and about 100 MB of downloads.
+
+```sh
+node scripts/setup-data.mjs                  # Both datasets
+node scripts/setup-data.mjs --h1-only        # HackerOne reports only
+node scripts/setup-data.mjs --dataset-only   # Writeup links, tool index and excerpts
+```
+
+You can also start setup with `bun scripts/setup-data.mjs`. Keep `node` on your PATH for the rebuild scripts.
+
+### Search locally
+
+```sh
+node scripts/search-h1.mjs "invoice" --limit 10
+node scripts/search-dataset.mjs links "access control"
+node scripts/search-dataset.mjs tools "reporting"
+node scripts/search-dataset.mjs text "remediation"
+```
+
+Generated files stay in `references/data/` and are excluded from Git. Counts vary as sources change. Check the original publication before citing an excerpt; the scraped text can be incomplete or unrelated to its label.
+
+[Data quality and file descriptions](references/data/README.md) · [Manual rebuild](scripts/rebuild/README.md)
+
 ## Benchmark
 
 | Without skill | With skill | Change |
