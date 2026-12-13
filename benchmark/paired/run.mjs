@@ -62,9 +62,9 @@ async function serve(binary, model, device, fn) {
 }
 
 async function run() {
-  const [exe, folder, out, device = 'Vulkan0'] = process.argv.slice(2);
-  if (!out || !/^(?:Vulkan\d+|CUDA\d+|none)$/.test(device)) {
-    throw Error('Usage: node benchmark/paired/run.mjs <llama-server> <model-directory> <new-output-directory> [Vulkan0|CUDA0|none]');
+  const [exe, folder, out, device = 'Vulkan0', ...extra] = process.argv.slice(2).filter((arg) => arg !== '--holdout');
+  if (!out || extra.length || !/^(?:Vulkan\d+|CUDA\d+|none)$/.test(device)) {
+    throw Error('Usage: node benchmark/paired/run.mjs <llama-server> <model-directory> <new-output-directory> [Vulkan0|CUDA0|none] [--holdout]');
   }
   const binary = path.resolve(exe);
   const runtime = { binarySha256: await hash(binary), device, platform: process.platform, arch: process.arch, node: process.version };

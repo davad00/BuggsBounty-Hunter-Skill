@@ -2,9 +2,11 @@
 import fs from 'node:fs';
 import { digest, sha256 } from '../../scripts/lib/util.mjs';
 
-const read = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+export const holdout = process.argv.slice(2).includes('--holdout');
+export const study = new URL(holdout ? 'holdout/' : './', import.meta.url);
+const read = (file) => fs.readFileSync(new URL(file, study), 'utf8').replace(/\r\n/g, '\n');
 export const items = JSON.parse(read('items.json'));
-export const prompts = { none: '', published: read('published.md'), candidate: read('candidate.md') };
+export const prompts = { none: '', published: read(holdout ? '../published.md' : 'published.md'), candidate: read('candidate.md') };
 if (sha256(prompts.published) !== '3de44be367eaf958fd83bf320ae38b0e1da6ac2bab202f1c85e842b9050d17fb') {
   throw Error('The published treatment must match the v3.1.0 entry point.');
 }
@@ -24,7 +26,7 @@ export const models = {
 };
 export const arms = Object.keys(prompts);
 export const settings = {
-  n_predict: 1, temperature: 0, seed: 41729, grammar: 'root ::= [AB]', cache_prompt: true, id_slot: 0,
+  n_predict: 1, temperature: 0, seed: holdout ? 81673 : 41729, grammar: 'root ::= [AB]', cache_prompt: true, id_slot: 0,
 };
 const instruction = 'Review the fictional records. Choose the best-supported answer to the question. Respond with exactly one letter, A or B.';
 

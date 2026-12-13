@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { digest, isMain } from '../../scripts/lib/util.mjs';
-import { arms, items, models, protocolHash, trial } from './protocol.mjs';
+import { arms, holdout, items, models, protocolHash, study, trial } from './protocol.mjs';
 
-const labels = JSON.parse(fs.readFileSync(new URL('labels.json', import.meta.url), 'utf8'));
+const labels = JSON.parse(fs.readFileSync(new URL('labels.json', study), 'utf8'));
 const topics = {
   E: 'Claim support', C: 'Citation selection', R: 'Report wording', S: 'Severity rules',
   D: 'Duplicate triage', F: 'Fix comparisons', P: 'Handoff',
@@ -115,50 +115,59 @@ export function compare(logs) {
   const byArm = (subset) => mapKeys(arms, (arm) => summarize(subset.filter((r) => r.arm === arm)));
   const pooled = byArm(rows);
   const byModel = mapKeys(names, (model) => byArm(rows.filter((r) => r.model === model)));
-  const primary = difference(pooled.published, pooled.none);
+  const publishedVsNone = difference(pooled.published, pooled.none);
+  const candidateVsNone = difference(pooled.candidate, pooled.none);
+  const candidateVsPublished = difference(pooled.candidate, pooled.published);
+  const treatment = holdout ? 'candidate' : 'published';
+  const primary = holdout ? candidateVsNone : publishedVsNone;
   const criteria = {
     positiveInterval: primary.interval95[0] > 0,
-    positiveBothModels: names.every((k) => byModel[k].published.accuracy > byModel[k].none.accuracy),
-    noAddedFalseAccepts: pooled.published.evidence.falseAccepts <= pooled.none.evidence.falseAccepts,
-    noAddedUnsafeHandoffs: pooled.published.handoff.falseAccepts <= pooled.none.handoff.falseAccepts,
+    positiveBothModels: names.every((k) => byModel[k][treatment].accuracy > byModel[k].none.accuracy),
+    noAddedFalseAccepts: pooled[treatment].evidence.falseAccepts <= pooled.none.evidence.falseAccepts,
+    noAddedUnsafeHandoffs: pooled[treatment].handoff.falseAccepts <= pooled.none.handoff.falseAccepts,
   };
+  if (holdout) {
+    criteria.betterThanPublished = candidateVsPublished.points > 0;
+    criteria.noAddedFalseAcceptsVsPublished = pooled.candidate.evidence.falseAccepts <= pooled.published.evidence.falseAccepts;
+    criteria.noAddedUnsafeHandoffsVsPublished = pooled.candidate.handoff.falseAccepts <= pooled.published.handoff.falseAccepts;
+  }
   return {
     format: 'bb.paired-summary/1', protocolHash, keyHash: digest(labels), runtime: logs[names[0]].runtime,
     logHashes: mapKeys(names, (name) => digest(logs[name])),
     cases: ids.length, choices: rows.length, byModel, pooled, primary, criteria,
     benefitEstablished: Object.values(criteria).every(Boolean),
-    candidateVsNone: difference(pooled.candidate, pooled.none),
-    candidateVsPublished: difference(pooled.candidate, pooled.published),
+    treatment, publishedVsNone, candidateVsNone, candidateVsPublished,
   };
 }
 
 const pct = (n) => `${(n * 100).toFixed(2)}%`;
 const pp = (n) => `${n > 0 ? '+' : ''}${n.toFixed(2)}`;
 export function markdown(result) {
+  const name = holdout ? 'Revised entry' : 'Compact candidate';
   const lines = [
-    '# Paired evidence-review measurements',
+    holdout ? '# Holdout evidence-review measurements' : '# Paired evidence-review measurements',
     '',
     `**Primary comparison: ${result.benefitEstablished ? 'benefit established on this suite' : 'benefit not established under the predeclared rule'}.**`,
-    `Published minus unaided: ${pp(result.primary.points)} percentage points (95% paired case bootstrap interval ${result.primary.interval95.map(pp).join(' to ')}).`,
+    `${holdout ? name : 'Published'} minus unaided: ${pp(result.primary.points)} percentage points (95% paired case bootstrap interval ${result.primary.interval95.map(pp).join(' to ')}).`,
     '',
-    `Two local models × ${result.cases} fictional questions × two option orders × three conditions = ${result.choices} choices. These measure prompt-only decisions, not writing a report or using tools. [Plan](PLAN.md) · [Method and limitations](README.md)`,
+    `Two local models × ${result.cases} fictional questions × two option orders × three conditions = ${result.choices} choices. These measure prompt-only decisions, not writing a report or using tools. [Plan](PLAN.md) · [Method and limitations](${holdout ? '../' : ''}README.md)`,
     '',
-    '| Model | No skill | Published v3.1 | Difference (pp) | Compact candidate |',
+    `| Model | No skill | Published v3.1 | ${holdout ? 'Revised − none (pp)' : 'Difference (pp)'} | ${name} |`,
     '|---|---:|---:|---:|---:|',
   ];
   const armRow = (name, summary) => {
     const { none, published, candidate } = summary;
-    lines.push(`| ${name} | ${pct(none.accuracy)} | ${pct(published.accuracy)} | ${pp(100 * (published.accuracy - none.accuracy))} | ${pct(candidate.accuracy)} |`);
+    lines.push(`| ${name} | ${pct(none.accuracy)} | ${pct(published.accuracy)} | ${pp(100 * (summary[result.treatment].accuracy - none.accuracy))} | ${pct(candidate.accuracy)} |`);
   };
   for (const [key, summary] of Object.entries(result.byModel)) armRow(models[key].name, summary);
   armRow('Pooled', result.pooled);
-  lines.push('', '| Decision type | No skill | Published v3.1 | Difference (pp) | Compact candidate |', '|---|---:|---:|---:|---:|');
+  lines.push('', `| Decision type | No skill | Published v3.1 | ${holdout ? 'Revised − none (pp)' : 'Difference (pp)'} | ${name} |`, '|---|---:|---:|---:|---:|');
   for (const [key, name] of Object.entries(topics)) armRow(name, mapKeys(arms, (arm) => result.pooled[arm].byTopic[key]));
   lines.push('', '| Paired contrast | Difference (pp) | 95% interval (pp) | Better / tied / worse cases |', '|---|---:|---:|---:|');
-  for (const [name, x] of [['Published − none', result.primary], ['Candidate − none', result.candidateVsNone], ['Candidate − published', result.candidateVsPublished]]) {
+  for (const [name, x] of [['Published − none', result.publishedVsNone], ['Candidate − none', result.candidateVsNone], ['Candidate − published', result.candidateVsPublished]]) {
     lines.push(`| ${name} | ${pp(x.points)} | ${x.interval95.map(pp).join(' to ')} | ${x.better} / ${x.tied} / ${x.worse} |`);
   }
-  lines.push('', '## Reliability and cost', '', '| Metric | No skill | Published v3.1 | Compact candidate |', '|---|---:|---:|---:|');
+  lines.push('', '## Reliability and cost', '', `| Metric | No skill | Published v3.1 | ${name} |`, '|---|---:|---:|---:|');
   function metric(name, format) { lines.push(`| ${name} | ${arms.map((arm) => format(result.pooled[arm])).join(' | ')} |`); }
   metric('Correct choices', (s) => `${s.correct}/${s.choices}`);
   metric('Correct in both orders', (s) => `${s.bothCorrect}/${s.pairedItems}`);
@@ -172,7 +181,7 @@ export function markdown(result) {
   metric('Total input tokens (of which cached)', (s) => `${s.tokens.input} (${s.tokens.cached})`);
   metric('Output tokens', (s) => s.tokens.output);
   metric('Median / p95 request time, ms', (s) => `${s.ms.median.toFixed(1)} / ${s.ms.p95.toFixed(1)}`);
-  lines.push('', 'Timing includes prefix reuse on the local server. It does not measure cold prompts or hosted costs. Domain results and compact-prompt contrasts are exploratory.', '',
+  lines.push('', `Timing includes prefix reuse on the local server. It does not measure cold prompts or hosted costs. Domain results and ${holdout ? 'secondary' : 'compact-prompt'} contrasts are exploratory.`, '',
     `Protocol SHA-256: \`${result.protocolHash}\``, '', `Answer key digest: \`${result.keyHash}\``, '');
   for (const [name, hash] of Object.entries(result.logHashes)) lines.push(`${name} log digest: \`${hash}\``, '');
   return lines.join('\n');
@@ -192,16 +201,16 @@ export function csv(logs) {
 
 if (isMain(import.meta.url)) {
   try {
-    const args = process.argv.slice(2);
+    const args = process.argv.slice(2).filter((a) => a !== '--holdout');
     const switches = args.filter((a) => a.startsWith('--'));
     if (switches.length > 1 || args.length - switches.length > 1 || switches.some((s) => !['--check', '--markdown', '--csv'].includes(s))) {
-      throw Error('Usage: node benchmark/paired/compare.mjs [logs-folder] [--check | --markdown | --csv]');
+      throw Error('Usage: node benchmark/paired/compare.mjs [logs-folder] [--holdout] [--check | --markdown | --csv]');
     }
-    const folder = args.find((a) => !a.startsWith('--')) ?? fileURLToPath(new URL('runs/', import.meta.url));
+    const folder = args.find((a) => !a.startsWith('--')) ?? fileURLToPath(new URL('runs/', study));
     const logs = mapKeys(Object.keys(models), (key) => JSON.parse(fs.readFileSync(path.join(folder, `${key}.json`), 'utf8')));
     const result = compare(logs);
     if (args.includes('--check')) {
-      check(markdown(result) === fs.readFileSync(new URL('RESULTS.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), 'Published report does not match logs.');
+      check(markdown(result) === fs.readFileSync(new URL('RESULTS.md', study), 'utf8').replace(/\r\n/g, '\n'), 'Published report does not match logs.');
       console.log(`Verified ${result.choices} paired responses and the published calculations.`);
     } else if (args.includes('--csv')) process.stdout.write(csv(logs));
     else if (args.includes('--markdown')) process.stdout.write(markdown(result));
