@@ -20,14 +20,14 @@ $files = @(
     'scripts/lib/package.mjs', 'scripts/lib/util.mjs', 'scripts/lib/yaml-lite.mjs',
     'scripts/lib/inspect.mjs', 'scripts/lib/first/cvss40.mjs', 'scripts/lib/first/LICENSE',
     'scripts/lib/semantic.mjs', 'scripts/semantic.py', 'scripts/setup-semantic.mjs',
-    'BuggsBounty-Review-v2/index.html', 'BuggsBounty-Review-v2/reviewer.html',
-    'BuggsBounty-Review-v2/desk/mark.svg', 'BuggsBounty-Review-v2/desk/style.css',
-    'BuggsBounty-Review-v2/desk/app.js', 'BuggsBounty-Review-v2/desk/ui.js',
-    'BuggsBounty-Review-v2/desk/example.js', 'BuggsBounty-Review-v2/desk/reviewer.js',
-    'BuggsBounty-Review-v2/buggsbounty-review/scripts/core.js',
-    'BuggsBounty-Review-v2/buggsbounty-review/scripts/review.cjs',
-    'BuggsBounty-Review-v2/buggsbounty-review/references/commands.md',
-    'BuggsBounty-Review-v2/buggsbounty-review/references/format.md'
+    'review-desk/index.html', 'review-desk/reviewer.html',
+    'review-desk/desk/mark.svg', 'review-desk/desk/style.css',
+    'review-desk/desk/app.js', 'review-desk/desk/ui.js',
+    'review-desk/desk/example.js', 'review-desk/desk/reviewer.js',
+    'review-desk/buggsbounty-review/scripts/core.js',
+    'review-desk/buggsbounty-review/scripts/review.cjs',
+    'review-desk/buggsbounty-review/references/commands.md',
+    'review-desk/buggsbounty-review/references/format.md'
 )
 $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 if ([IO.Path]::GetExtension($output) -ne '.zip') { throw 'Choose a .zip destination.' }

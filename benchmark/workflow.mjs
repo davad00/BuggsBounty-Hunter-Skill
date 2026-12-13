@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as Y from '../scripts/lib/yaml-lite.mjs';
-import B from '../BuggsBounty-Review-v2/buggsbounty-review/scripts/core.js';
+import B from '../review-desk/buggsbounty-review/scripts/core.js';
 
 const scripts = fileURLToPath(new URL('../scripts/', import.meta.url));
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-workflow-'));

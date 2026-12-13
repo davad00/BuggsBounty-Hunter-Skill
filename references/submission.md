@@ -27,7 +27,7 @@ recipient: "quality@example.invalid"
 subject: "BB-0001 Local export discrepancy"
 ```
 
-Obtain the reviewer's public card separately and confirm the full fingerprint. The reviewer can create it in `BuggsBounty-Review-v2/reviewer.html`. Only the reviewer handles the encrypted private key and passphrase. Keep output paths outside the finding and choose new filenames.
+Obtain the reviewer's public card separately and confirm the full fingerprint. The reviewer can create it in `review-desk/reviewer.html`. Only the reviewer handles the encrypted private key and passphrase. Keep output paths outside the finding and choose new filenames.
 
 ```text
 node scripts/check-submission.mjs <dir> --approval-digest
@@ -35,11 +35,11 @@ node scripts/review.mjs prepare <dir> trusted-public.json packet.json
 node scripts/review.mjs workspace <dir> trusted-public.json workspace.json
 ```
 
-`prepare` produces a `bb.packet/2` for the existing reviewer. `workspace` is optional: open its `bb.workspace/2` in `BuggsBounty-Review-v2/index.html`, or use the [desk CLI](../BuggsBounty-Review-v2/buggsbounty-review/references/commands.md). Both use the same record and canonical packet digest. Each frozen folder maps to one revision-1 workspace, keyed by its package and packet digests. Edit the source finding for revisions; desk edits require a new review and will not verify against the source.
+`prepare` produces a `bb.packet/2` for the existing reviewer. `workspace` is optional: open its `bb.workspace/2` in `review-desk/index.html`, or use the [desk CLI](../review-desk/buggsbounty-review/references/commands.md). Both use the same record and canonical packet digest. Each frozen folder maps to one revision-1 workspace, keyed by its package and packet digests. Edit the source finding for revisions; desk edits require a new review and will not verify against the source.
 
 The packet includes the full report, cited text exhibits, classification and confidence, exact passages, scope, limits, public reviewer card and both digests. The reviewer votes on each citation, the evidence manifest, every supplemental text attachment and the complete report. Uncited evidence blocks freezing. Check the full exhibits, not only their excerpts. `approval_sha256` binds the package, author, recipient label, exact recipient and subject. The label is visible; confirm the exact destination, subject and digests independently before signing.
 
-Desk limits: numeric `BB-` IDs of 4–6 digits, local/staging/production, 12 votes total (up to 10 citations with no supplemental attachments), 65,536 characters per exhibit including the report, substantial quotes up to 1,500 characters. Include a substantive single line in Summary. See [format](../BuggsBounty-Review-v2/buggsbounty-review/references/format.md). If incompatible, stop at local draft review. Do not relabel an environment or omit material evidence to fit.
+Desk limits: numeric `BB-` IDs of 4–6 digits, local/staging/production, 12 votes total (up to 10 citations with no supplemental attachments), 65,536 characters per exhibit including the report, substantial quotes up to 1,500 characters. Include a substantive single line in Summary. See [format](../review-desk/buggsbounty-review/references/format.md). If incompatible, stop at local draft review. Do not relabel an environment or omit material evidence to fit.
 
 ## 3. Verify the decision and explanation
 

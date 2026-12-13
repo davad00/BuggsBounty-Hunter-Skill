@@ -11,9 +11,13 @@ node scripts/finding.mjs status ../bb-example
 
 Read the generated `REPORT.md` beside its source exhibit. The example is a fictional local record with two claims and no approvals. For a real case, work outside the installed directory. Create a new draft with `node scripts/finding.mjs init ../BB-0001`, then follow [finding layout](references/finding-layout.md).
 
-For one structured record, run `node scripts/finding.mjs inspect record.json`. See [inspection examples](references/inspection.md) for the five supported formats. CVSS 3.1 base and 4.0 scores are computed locally. The bundled FIRST calculator's [BSD license](scripts/lib/first/LICENSE) is included.
+For a single record, run `node scripts/finding.mjs inspect record.json`. See the [inspection examples](references/inspection.md) for citation matching, CVSS, duplicate references, fix evidence and chronology. CVSS 3.1 base and 4.0 scores are computed locally. The bundled FIRST calculator's [BSD license](scripts/lib/first/LICENSE) is included.
 
-Run `node benchmark/workflow.mjs` to test the installed tools using temporary fictional records. See [without skill vs. with skill](https://github.com/davad00/BuggsBounty-Hunter-Skill/tree/v3.2.0/benchmark/ab) for the model comparison.
+### Optional claim and wording advice
+
+The core checks require only Node.js. For English text comparisons, use `node scripts/setup-semantic.mjs` once with `uv` and internet access to install a separate CPU model and its Python environment. Then run `node scripts/finding.mjs advise ../bb-example` to inspect the claims in the example. [Setup, inputs and limitations](references/inspection.md#optional-text-advice). The advisor does not update or sign a finding.
+
+Run `node benchmark/workflow.mjs` to test the installed tools using temporary fictional records. See [without skill vs. with skill](https://github.com/davad00/BuggsBounty-Hunter-Skill/tree/v3.3.0/benchmark/ab) for the model comparison with text advice enabled.
 
 Example prompt:
 
@@ -21,7 +25,7 @@ Example prompt:
 
 - [Review decisions and fix comparisons](references/review-decisions.md)
 - [Package and signed review instructions](references/submission.md)
-- [Local workspace desk](BuggsBounty-Review-v2/index.html)
-- [Independent reviewer](BuggsBounty-Review-v2/reviewer.html)
+- [Local workspace desk](review-desk/index.html)
+- [Independent reviewer](review-desk/reviewer.html)
 
 Open the HTML files locally in a modern browser. Only the independent reviewer handles their private key and passphrase. The tools do not send reports.

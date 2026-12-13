@@ -1,12 +1,9 @@
 #!/usr/bin/env node
 // Run raw, constrained completions on two local GGUF models. No tool use or agent sessions.
 import fs from 'node:fs';
-import path from 'node:path';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { isMain } from '../../scripts/lib/util.mjs';
-import { models, protocolHash, render, settings, trial } from './protocol.mjs';
 
 export async function hash(file) {
   const h = createHash('sha256');
@@ -14,7 +11,7 @@ export async function hash(file) {
   return h.digest('hex');
 }
 
-export async function serve(binary, model, device, fn, generation = settings) {
+export async function serve(binary, model, device, fn, generation) {
   const port = randomInt(30000, 45000);
   const key = randomUUID();
   const url = `http://127.0.0.1:${port}/completion`;
@@ -61,34 +58,3 @@ export async function serve(binary, model, device, fn, generation = settings) {
     process.off('exit', stop);
   }
 }
-
-async function run() {
-  const [exe, folder, out, device = 'Vulkan0', ...extra] = process.argv.slice(2).filter((arg) => arg !== '--holdout');
-  if (!out || extra.length || !/^(?:Vulkan\d+|CUDA\d+|none)$/.test(device)) {
-    throw Error('Usage: node benchmark/paired/run.mjs <llama-server> <model-directory> <new-output-directory> [Vulkan0|CUDA0|none] [--holdout]');
-  }
-  const binary = path.resolve(exe);
-  const runtime = { binarySha256: await hash(binary), device, platform: process.platform, arch: process.arch, node: process.version };
-  for (const [id, model] of Object.entries(models)) {
-    if (await hash(path.join(folder, `${id}.gguf`)) !== model.sha256) throw Error(`Wrong model digest for ${id}.`);
-  }
-  fs.mkdirSync(out);
-  for (const [id, model] of Object.entries(models)) {
-    await serve(binary, path.resolve(folder, `${id}.gguf`), device, async (complete) => {
-      await complete(render('none', 'Which number is smaller?', 'Two', 'One'));
-      const log = { format: 'bb.paired/1', protocolHash, runtime, model: id, modelSha256: model.sha256, blocks: [] };
-      for (const [round, order] of model.order.entries()) {
-        for (const arm of order) {
-          const rows = [];
-          for (const { id: item, question, a, b } of trial(round)) {
-            rows.push([item, ...await complete(render(arm, question, a, b))]);
-          }
-          log.blocks.push({ round, arm, rows });
-          console.log(`${id} round ${round + 1} ${arm}: ${rows.length} responses`);
-        }
-      }
-      fs.writeFileSync(path.join(out, `${id}.json`), JSON.stringify(log) + '\n', { flag: 'wx' });
-    });
-  }
-}
-if (isMain(import.meta.url)) run().catch((err) => { console.error(err.message); process.exitCode = 1; });

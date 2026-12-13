@@ -125,12 +125,12 @@ test('A clean case verifies against the independent card',async()=>{
  assert.equal(initial.items[0].decision,null);
 });
 test('Untrusted advice never counts as a signature',async()=>{
- const p=require('../benchmark/packet.json'),a=require('../benchmark/sample-advice.json');
+ const p=require('./records/packet.json'),a=require('./records/sample-advice.json');
  assert.equal((await B.adviceFor(p,a)).length,6);
  await assert.rejects(B.verifyDecision(p,a),/signed decision/);
 });
 test('Advice from another packet is refused',async()=>{
- await assert.rejects(B.adviceFor(packet,require('../benchmark/sample-advice.json')),/another packet/);
+ await assert.rejects(B.adviceFor(packet,require('./records/sample-advice.json')),/another packet/);
 });
 test('Large or malformed input cannot enter the workspace',()=>{
  assert.throws(()=>B.parse('x'.repeat(B.max+1)),/8 MiB/);

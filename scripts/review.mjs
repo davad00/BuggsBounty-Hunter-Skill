@@ -2,7 +2,7 @@
 // Project one frozen finding into the desk's versioned workspace and verify its signed decision.
 import fs from 'node:fs';
 import path from 'node:path';
-import B from '../BuggsBounty-Review-v2/buggsbounty-review/scripts/core.js';
+import B from '../review-desk/buggsbounty-review/scripts/core.js';
 import * as Y from './lib/yaml-lite.mjs';
 import { atomicWrite, isMain, regularFile, relPosix, textFile, walk } from './lib/util.mjs';
 import { checkPackage, delivery } from './lib/package.mjs';

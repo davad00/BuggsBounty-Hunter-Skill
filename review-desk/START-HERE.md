@@ -1,10 +1,8 @@
-# BuggsBounty Review v2.0.0
+# BuggsBounty Review Desk
 
 Extract the whole ZIP and open **index.html** in a recent version of Chrome or Edge. The desk works offline. No installation, server, subscription or API key is required. The opening project contains six fictional examples. Try filtering for **Blocked**, then open **History** on a returned case.
 
-This is an independent implementation of the evidence review workflow inspired by [BuggsBounty-Hunter-Skill](https://github.com/davad00/BuggsBounty-Hunter-Skill/tree/deccb76c54d03827be0f5aa83bd31b37b776144a). It does not include upstream scanners, testing playbooks, datasets or vendor integrations. It uses its own v2 format. Existing v1 folders are not imported automatically.
-
-When using the **full repository**, the [schema 3 bridge](../references/submission.md) can project a frozen finding into this desk's workspace and packet formats. Import a signed decision back through the root `scripts/review.mjs` command. The standalone desk still works independently.
+Use the [finding bridge](../references/submission.md) to open a frozen finding in the desk. Import a signed decision back through the root `scripts/review.mjs` command. The desk also works independently.
 
 ## Your first project
 
@@ -44,14 +42,4 @@ Run from this directory with Node 22 or later. No package installation is requir
 
 ```text
 node --test tests/review.test.cjs
-node benchmark/run.cjs
 ```
-
-The second command scores a saved blind assessment of six statements based on [three public incident reports](benchmark/sources.md). To evaluate another reviewer, give only benchmark/packet.json and the reviewer skill to a fresh session. Run the scorer with the resulting file.
-
-```text
-node benchmark/run.cjs advice.json
-node benchmark/run.cjs advice.json elapsedMilliseconds inputTokens outputTokens
-```
-
-The last three arguments are optional measured integers. Unknown values remain null. The scorer times validation and scoring locally. Its timing excludes the model review. This small exercise measures interpretation of supplied records only.

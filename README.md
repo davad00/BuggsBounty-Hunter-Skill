@@ -1,90 +1,114 @@
-# BuggsBounty · Evidence Review
+<div align="center">
 
-Review a security report against its evidence, check a proposed fix, and prepare a package for independent review. The skill works offline with authorized, redacted records.
+<img src="review-desk/desk/mark.svg" width="68" alt="">
 
-**[Download the skill](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest/download/buggsbounty-hunter-skill.zip)** · [With vs. without](benchmark/README.md) · [Example](examples/export/REPORT.md) · [Release notes and checksums](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest)
+# BuggsBounty
 
-## Start in a minute
+**Offline evidence review for bug bounty reports**
 
-Extract the entire `buggsbounty-hunter-skill` folder into your agent's skills directory, or open [SKILL.md](SKILL.md) directly. Keep the scripts and references together. The commands below run from the skill folder with Node.js 22 or newer. No npm install, API key or server is required.
+Check a claim against its source, compare fixes, and prepare a report for independent review.
+
+[![Release](https://img.shields.io/github/v/release/davad00/BuggsBounty-Hunter-Skill?color=087f73&label=Download)](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest)
+[![Node](https://img.shields.io/badge/Node.js-22%2B-28754e)](https://nodejs.org/)
+[![License](https://img.shields.io/badge/License-MIT-475569)](LICENSE)
+
+[**Download the skill ZIP**](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest/download/buggsbounty-hunter-skill.zip) · [Quick start](#quick-start) · [Benchmark](#benchmark) · [Review desk](review-desk/START-HERE.md)
+
+</div>
+
+## Quick start
+
+Extract `buggsbounty-hunter-skill/` into your agent’s skills directory, or point your agent at [SKILL.md](SKILL.md). Run these commands from the extracted folder with Node.js 22+. The core checks need no package installation or API key.
 
 ```sh
 node scripts/finding.mjs example ../bb-example
 node scripts/finding.mjs status ../bb-example
 ```
 
-Open `../bb-example/REPORT.md` and compare it with `evidence/counts.txt`. A good review distinguishes **“the export contains seven rows instead of eight”** from **“a row was permanently deleted.”** The first statement has a citation. The second needs evidence about the original data.
+Open `../bb-example/REPORT.md` and compare it with `../bb-example/evidence/counts.txt`. The difference between an observation and an unsupported conclusion looks like this:
+
+| Statement | Assessment |
+|---|---|
+| “The export contains seven entries instead of eight.” | **Observed.** The counts are on lines 2–4. |
+| “An entry was permanently deleted.” | **Unverified.** The record says nothing about the original storage. |
 
 Try asking your agent:
 
-> Review my supplied records. For each claim, cite the exact lines that support it, flag conflicting evidence, and give the strongest conclusion the records justify.
-
-## Choose the job
-
-| I have… | Start here |
-|---|---|
-| A quotation, severity vector, possible duplicate, fix comparison or timeline | [Inspect one record](references/inspection.md) |
-| A disputed claim or inconclusive fix | [Decision examples](references/review-decisions.md) |
-| A folder of exhibits | [Create a finding and cite evidence](references/finding-layout.md) |
-| A report ready for review | [Freeze, review and verify](references/submission.md) |
-| An older finding or previously reviewed draft | [Create a new revision](references/finding-layout.md#migrate-or-create-a-revision) |
-
-### Check one record
-
-Save this as `score.json`:
-
-```json
-{"kind":"cvss","vector":"CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N"}
-```
-
-```sh
-node scripts/finding.mjs inspect score.json
-```
-
-Expected: `computed: CVSS 4.0: 6.9 (Medium).` The calculator checks the arithmetic. A reviewer must still judge whether the metrics match the evidence.
-
-### Work on a report
-
-```sh
-node scripts/finding.mjs init ../BB-0001
-# Fill in the finding, register the redacted exhibits and complete the report.
-node scripts/finding.mjs sync ../BB-0001
-node scripts/finding.mjs status ../BB-0001 --json
-```
-
-The report keeps observations, inferences and limits separate. The checker verifies evidence hashes, citations, scope metadata, report structure, privacy patterns and CVSS 3.1 base or 4.0 scores. Checkpoints preserve progress across sessions.
-
-### Independent sign-off
-
-Open the [workspace desk](BuggsBounty-Review-v2/index.html) or [reviewer page](BuggsBounty-Review-v2/reviewer.html) **from the extracted folder**. The reviewer signs on their own device. Each citation, supplemental file, evidence manifest and report receives a vote. The final check binds approval to the exact file set, recipient and subject.
-
-Keep the workspace, private key, approval records and notes private. Only `submission/content/` is intended for an approved handoff. Nothing in the review workflow sends a report.
+> Review these redacted records. Cite the exact lines behind each claim, identify conflicting evidence, and suggest the narrowest wording the evidence supports.
 
 ## Benchmark
 
 | Without skill | With skill | Change |
 |---:|---:|---:|
-| 58.13% (279/480) | **67.29% (323/480)** | **+9.17 points** |
+| 58.39% · 327/560 | **66.61% · 373/560** | **+8.21 percentage points** |
 
-Both local models answered 120 fictional questions in both option orders. The improvement came from structured checks: CVSS scoring and duplicate references accounted for all 44 net additional correct decisions. On the 40 judgment-only questions, accuracy fell from 73.75% to 70.00%.
+Two local models answered the same **140 fictional questions** twice with the answer positions reversed. The assisted condition included the skill’s inspector and optional text advisor. The paired 95% interval for the overall change was **+4.11 to +12.50 points**.
 
-Run the comparison from the source checkout:
+| Task | Without skill | With skill |
+|---|---:|---:|
+| Duplicate references | 53.75% | **71.25%** |
+| Fix comparisons | 50.00% | **67.50%** |
+| Citation matching | 53.75% | **66.25%** |
+| Review chronology | 51.25% | **62.50%** |
+| CVSS calculation | 53.75% | **56.25%** |
+| Claim support | **71.25%** | 70.00% |
+| Report wording | **75.00%** | 72.50% |
+
+**Five of seven areas improved.** Qwen rose from 64.64% to 83.21%. SmolLM2 chose A on all 280 assisted trials, scoring 50.00% versus 52.14% unaided. The study measured model choices, not the calculator’s standalone accuracy or the quality of a complete written report.
+
+[Full results](benchmark/ab/RESULTS.md) · [Method and limitations](benchmark/ab/README.md) · [Download all 1,120 decisions](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest/download/with-without.csv)
+
+Recompute the comparison from the source checkout without downloading models:
 
 ```sh
 node benchmark/compare.mjs
 ```
 
-The command recomputes the two scores from saved model responses. Both conditions receive the same questions and records. With the skill, the model also receives the entry instructions and the local inspector's results when a record has a supported format. [Results](benchmark/ab/RESULTS.md) · [Run a new comparison](benchmark/ab/README.md)
+## Work with your own records
 
-## For maintainers
+| Task | Guide |
+|---|---|
+| Check a quotation, score, duplicate, fix or timeline | [Inspect a record](references/inspection.md) |
+| Compare report wording and flag uncertain claims | [Optional text advisor](references/inspection.md#optional-text-advice) |
+| Register evidence and keep exact line citations | [Finding layout](references/finding-layout.md) |
+| Review a disputed claim or incomplete fix | [Decision examples](references/review-decisions.md) |
+| Freeze files and verify a signed decision | [Package and review](references/submission.md) |
+
+### Prepare a report
+
+```sh
+node scripts/finding.mjs init ../BB-0001
+# Fill in finding.yaml and REPORT.md, then register your redacted exhibits.
+node scripts/finding.mjs sync ../BB-0001
+node scripts/finding.mjs status ../BB-0001 --json
+```
+
+The checker compares citations, file hashes, environment labels, report sections and CVSS scores. It flags possible sensitive material and records progress for the next session.
+
+### Compare text locally
+
+The optional English text advisor needs `uv` and a one-time download of Python dependencies and about 253 MB of model files. After setup, text stays on your machine.
+
+```sh
+node scripts/setup-semantic.mjs
+node scripts/finding.mjs advise ../bb-example
+```
+
+The advisor can flag contradictions or decline to recommend a sentence. It cannot verify a claim or sign a report.
+
+### Independent review
+
+Open `review-desk/index.html` locally to manage a workspace. The reviewer opens `review-desk/reviewer.html` on their own device. Only `submission/content/` is intended for an approved handoff. Keep private keys and working notes out of the package. Nothing in this workflow sends a report.
+
+## Build and verify
 
 ```sh
 node tests/regressions.mjs
-node --test tests/*.test.mjs BuggsBounty-Review-v2/tests/review.test.cjs
+node --test tests/*.test.mjs review-desk/tests/review.test.cjs
 node benchmark/workflow.mjs
 node benchmark/compare.mjs --check
 ```
 
-Build the single-skill ZIP with `./scripts/build-skill.ps1` in PowerShell. Use `-Destination <new-path.zip>` to keep previous builds. The source checkout includes [additional reference material](vendor/README.md), [optional data tools](references/data/README.md) and [historical evaluations](benchmark/reviewer-guide.md). These are separate from the installed review workflow.
+Build the standalone ZIP with `./scripts/build-skill.ps1` in PowerShell. [Release notes and checksums](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest) are published with the download.
 
-Original code: [MIT](LICENSE). The offline CVSS 4.0 calculator is adapted from [FIRST](scripts/lib/first/LICENSE) under BSD-2-Clause. See [third-party notices](NOTICE.md) for other sources and terms.
+[MIT license](LICENSE) · [FIRST calculator license](scripts/lib/first/LICENSE) · [Third-party notices](NOTICE.md)

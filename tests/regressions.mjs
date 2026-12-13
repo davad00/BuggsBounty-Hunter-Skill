@@ -14,7 +14,7 @@ import { addEvidence, verifyEvidence } from '../scripts/evidence.mjs';
 import { lintFinding, snapshotOf } from '../scripts/lint-finding.mjs';
 import { checkPackage, sendCheck, recordSent, freeze, approvalDigest } from '../scripts/check-submission.mjs';
 import { applyDecision, reviewPacket, verifyReview, reviewWorkspace } from '../scripts/review.mjs';
-import B from '../BuggsBounty-Review-v2/buggsbounty-review/scripts/core.js';
+import B from '../review-desk/buggsbounty-review/scripts/core.js';
 import { migrate } from '../scripts/migrate-finding.mjs';
 import { checkpoint, resume } from '../scripts/session.mjs';
 import { initFinding, syncFinding, findingStatus } from '../scripts/finding.mjs';

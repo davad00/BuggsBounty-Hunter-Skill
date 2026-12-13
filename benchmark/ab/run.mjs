@@ -2,7 +2,7 @@
 // Local model inference only. The separate scoring process reads key.json.
 import fs from 'node:fs';
 import path from 'node:path';
-import { hash, serve } from '../paired/run.mjs';
+import { hash, serve } from './engine.mjs';
 import { generation, order, prompt, protocolHash, trial, weights, prose, advisoryFor, promptHash } from './protocol.mjs';
 import { advise, revision } from '../../scripts/lib/semantic.mjs';
 
