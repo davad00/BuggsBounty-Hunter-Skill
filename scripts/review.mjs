@@ -7,16 +7,13 @@ import * as Y from './lib/yaml-lite.mjs';
 import { atomicWrite, isMain, regularFile, relPosix, textFile, walk } from './lib/util.mjs';
 import { checkPackage, delivery } from './lib/package.mjs';
 import { passage, reportSections } from './lib/claims.mjs';
+import { rating } from './lib/cvss.mjs';
 import { lintFinding } from './lint-finding.mjs';
 import { noteProgress } from './session.mjs';
 
 export function readJSON(file) {
   if (!file || !fs.lstatSync(file).isFile() || fs.statSync(file).size > B.max) throw Error('Supply a regular JSON file up to 8 MiB.');
   return B.parse(new TextDecoder('utf-8', { fatal: true }).decode(fs.readFileSync(file)));
-}
-
-function severity(score) {
-  return score >= 9 ? 'Critical' : score >= 7 ? 'High' : score >= 4 ? 'Medium' : score > 0 ? 'Low' : 'Unrated';
 }
 
 function composeWorkspace(content, f, card, d, packageHash) {
@@ -68,7 +65,7 @@ function composeWorkspace(content, f, card, d, packageHash) {
   claims.push({ text: 'The report accurately states the supported conclusions and their limits.', exhibit: 'E1', quote });
   const record = {
     id: f.id, revision: 1, title: f.title, asset: f.target.name, environment,
-    root: f.root_cause_id, severity: severity(f.cvss.score), limits, claims, exhibits,
+    root: f.root_cause_id, severity: f.cvss.score === 0 ? 'Unrated' : rating(f.cvss.score), limits, claims, exhibits,
   };
   return { format: 'bb.workspace/2', policy, items: [{ record, decision: null, notes: [] }] };
 }

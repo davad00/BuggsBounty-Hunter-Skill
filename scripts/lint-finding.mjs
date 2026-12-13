@@ -6,7 +6,7 @@
 // Flags mean different things and must not be merged:
 //   structure_pass      REPORT.md has the required sections. A document check only.
 //   status_snapshot_pass REPORT.md shows the same status as finding.yaml (stale-status check).
-//   cvss_pass           the vector is valid and the score matches (v3.1 recomputed; v4.0 needs calculator source).
+//   cvss_pass           the vector is valid and the score matches local recomputation.
 //   redaction_pass      no secret, session material or unallowed email in the package.
 //   evidence_complete   each claim cites recorded evidence whose hash still matches, from a non-failed run, with no model output.
 //   package_verified    submission/ matches the frozen package (check-submission.mjs).

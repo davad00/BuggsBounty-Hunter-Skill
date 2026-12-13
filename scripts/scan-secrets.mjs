@@ -31,11 +31,14 @@ export function scanText(text, allow = []) {
   for (const [kind, re] of PATTERNS) {
     re.lastIndex = 0;
     let m;
+    let line = 1;
+    let offset = 0;
     while ((m = re.exec(text)) !== null) {
       const value = m[0];
       const assigned = kind === 'credential_assignment' ? value.replace(/^.*?[:=]\s*["']?/, '') : value;
       if (allow.includes(value) || allow.includes(assigned)) continue;
-      const line = text.slice(0, m.index).split('\n').length;
+      for (let i = offset; i < m.index; i++) if (text[i] === '\n') line++;
+      offset = m.index;
       hits.push({ kind, line, sample: mask(value.trim()) });
       if (m[0].length === 0) re.lastIndex++;
     }

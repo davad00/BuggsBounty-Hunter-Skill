@@ -31,8 +31,8 @@ flags:
 cvss:
   version: "4.0"
   vector: null                       # CVSS:3.1/... or CVSS:4.0/...
-  score: null                        # v3.1 is recomputed from the vector; v4.0 is taken from the calculator
-  score_source: null                 # first-calculator for v4.0
+  score: null                        # v3.1 and v4.0 are recomputed offline
+  score_source: null                 # first-offline or first-calculator for v4.0
 claims: []
 # Replace [] above with a block list. Use only recorded, redacted text.
 #   - id: C1

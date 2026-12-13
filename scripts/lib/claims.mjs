@@ -104,18 +104,22 @@ export function reportSections(text) {
 // Line references are 1-based and inclusive. Preserve the exact passage, including CRLF.
 export function passage(dir, ref) {
   if (!ref || typeof ref.path !== 'string' || !ref.path.startsWith('evidence/')) throw Error('expected an evidence path');
-  if (typeof ref.lines !== 'string' && !Number.isSafeInteger(ref.lines)) throw Error('expected a line number or range');
-  const range = /^([1-9]\d*)(?:-([1-9]\d*))?$/.exec(String(ref.lines));
+  const text = textFile(regularFile(dir, ref.path));
+  return { text, quote: extractLines(text, ref.lines) };
+}
+
+export function extractLines(text, reference) {
+  if (typeof reference !== 'string' && !Number.isSafeInteger(reference)) throw Error('expected a line number or range');
+  const range = /^([1-9]\d*)(?:-([1-9]\d*))?$/.exec(String(reference));
   if (!range) throw Error('cite a line or inclusive range, e.g. "2-4"');
   const start = Number(range[1]);
   const end = Number(range[2] ?? range[1]);
-  const text = textFile(regularFile(dir, ref.path));
   const lines = text.split('\n');
   if (lines.at(-1) === '') lines.pop();
   if (end < start || end > lines.length) throw Error('line range outside evidence');
   const quote = lines.slice(start - 1, end).join('\n').replace(/\r$/, '');
   if (!quote.trim()) throw Error('empty passage');
-  return { text, quote };
+  return quote;
 }
 
 export function validateClaims(dir, claims, entries, environment) {

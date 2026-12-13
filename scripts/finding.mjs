@@ -5,6 +5,7 @@ import path from 'node:path';
 import * as Y from './lib/yaml-lite.mjs';
 import { atomicWrite, isMain, regularFile, textFile } from './lib/util.mjs';
 import { ENUMS } from './lib/enums.mjs';
+import { inspectRecord } from './lib/inspect.mjs';
 import { syncProof, validateClaims } from './lib/claims.mjs';
 import { addEvidence, readManifest, verifyEvidence } from './evidence.mjs';
 import { checkpoint, noteProgress, resume } from './session.mjs';
@@ -18,6 +19,7 @@ const help = `Node 22+ · local findings
   node scripts/finding.mjs init <new-dir> [BB-0001]
   node scripts/finding.mjs example <new-dir>
   node scripts/finding.mjs sync <dir>
+  node scripts/finding.mjs inspect <record.json> [--json]
   node scripts/finding.mjs status <dir> [--json] [--card trusted-public.json]`;
 
 export function initFinding(dir, { example = false, id = path.basename(path.resolve(dir)) } = {}) {
@@ -146,7 +148,11 @@ if (isMain(import.meta.url)) {
     const [cmd, dir, ...args] = process.argv.slice(2);
     if (!cmd || cmd === '--help') console.log(help);
     else if (!dir) throw Error(help);
-    else if ((cmd === 'init' && args.length <= 1) || (cmd === 'example' && !args.length)) {
+    else if (cmd === 'inspect' && (!args.length || (args.length === 1 && args[0] === '--json'))) {
+      const item = readJSON(dir);
+      const analysis = inspectRecord(item);
+      console.log(args.length ? JSON.stringify(analysis, null, 2) : `${analysis.result}: ${analysis.reasons.join(' ')}`);
+    } else if ((cmd === 'init' && args.length <= 1) || (cmd === 'example' && !args.length)) {
       initFinding(dir, { example: cmd === 'example', id: args[0] });
       console.log(`Created ${cmd === 'example' ? 'fictional example' : 'draft'} in ${dir}. Run finding.mjs status on this directory.`);
     } else if (cmd === 'sync' && !args.length) {

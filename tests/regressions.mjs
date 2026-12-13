@@ -117,10 +117,13 @@ test('an invalid CVSS vector is rejected', () => {
   assert.equal(r.ok, false);
 });
 
-test('CVSS 4.0 needs a calculator score with score_source before it passes', () => {
+test('CVSS 4.0 is recalculated even when a calculator source is declared', () => {
   const vec = 'CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N';
   assert.equal(validateCvss({ version: '4.0', vector: vec, score: 5.3 }).ok, false);
-  assert.equal(validateCvss({ version: '4.0', vector: vec, score: 5.3, score_source: 'first-calculator' }).ok, true);
+  assert.equal(validateCvss({ version: '4.0', vector: vec, score: 5.3, score_source: 'first-calculator' }).ok, false);
+  for (const score_source of ['first-offline', 'first-calculator']) {
+    assert.equal(validateCvss({ version: '4.0', vector: vec, score: 6.9, score_source }).ok, true);
+  }
   assert.equal(validateCvss({ version: '4.0', vector: vec, score: 53, score_source: 'first-calculator' }).ok, false);
 });
 

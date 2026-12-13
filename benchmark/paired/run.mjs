@@ -5,15 +5,16 @@ import path from 'node:path';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { isMain } from '../../scripts/lib/util.mjs';
 import { models, protocolHash, render, settings, trial } from './protocol.mjs';
 
-async function hash(file) {
+export async function hash(file) {
   const h = createHash('sha256');
   for await (const chunk of fs.createReadStream(file)) h.update(chunk);
   return h.digest('hex');
 }
 
-async function serve(binary, model, device, fn) {
+export async function serve(binary, model, device, fn, generation = settings) {
   const port = randomInt(30000, 45000);
   const key = randomUUID();
   const url = `http://127.0.0.1:${port}/completion`;
@@ -43,7 +44,7 @@ async function serve(binary, model, device, fn) {
       const response = await fetch(url, {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(90000),
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-        body: JSON.stringify({ prompt, ...settings }),
+        body: JSON.stringify({ prompt, ...generation }),
       });
       if (!response.ok) throw Error(`Local completion failed (${response.status}).`);
       const { content, timings, tokens_evaluated, truncated } = await response.json();
@@ -90,4 +91,4 @@ async function run() {
     });
   }
 }
-run().catch((err) => { console.error(err.message); process.exitCode = 1; });
+if (isMain(import.meta.url)) run().catch((err) => { console.error(err.message); process.exitCode = 1; });

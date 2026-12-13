@@ -9,6 +9,8 @@
 
 ## Adapted
 
+`scripts/lib/first/cvss40.mjs` combines the [FIRST CVSS v4.0 calculator](https://github.com/FIRSTdotorg/cvss-v4-calculator/tree/c5b0d409ae9f57c44264c6ce5f27d89298e1d32a) tables and scoring functions with local variable declarations and ES module exports. Copyright 2023 FIRST.ORG, Inc., Red Hat, and contributors. BSD-2-Clause; full terms in `scripts/lib/first/LICENSE`. `scripts/rebuild/vendor-first.mjs` checks the pinned Git blob IDs before generating the module.
+
 Files in `references/` listed below summarize and adapt ideas from the sources named in each file's first paragraph. They are written in new words and are not copies.
 `trailofbits-philosophy.md`, `threat-model.md`, `triage-brocards.md`, `false-positive-verification.md`, `variant-analysis.md`, `fix-verification-and-patching.md`, `differential-review.md`, `mcp-and-agent-security.md`, `cvss-v4.md`, `vulns/ci-agentic-actions.md`, `vulns/firebase-baas.md`, `vulns/insecure-defaults.md`.
 Sources: Trail of Bits blog and skills, trailofbits.com/mcp, OpenAI `security-threat-model`, and William Woodruff's brocards (https://vulnbrocards.com/).
