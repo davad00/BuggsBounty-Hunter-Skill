@@ -16,7 +16,7 @@ It works with any agent that supports the `SKILL.md` format: Kiro, Claude Code, 
 - **Checks:** CVSS, required sections and placeholders, redaction, recorded evidence hashes, state consistency and duplicate causes.
 - **Independent review:** the same `bb.workspace/2` and `bb.packet/2` formats as the offline desk. Every citation and the report receive a signed vote.
 - **Frozen content:** a complete file-set digest, a destination-bound approval digest and a private delivery record. Follow-up changes do not invalidate the report.
-- **Evaluation:** a [12-case blind benchmark](benchmark/README.md), automated checks and a second saved desk benchmark.
+- **Evaluation:** a [22-scenario CLI benchmark and 30-case reviewer exercise](benchmark/README.md), plus a separate six-claim replay. [Measured results](benchmark/RESULTS.md).
 
 ## Try it offline
 
@@ -42,8 +42,8 @@ Open `../bb-example/REPORT.md` to see two claims drawn from the same five-line e
 
 ### Standalone review skill (recommended)
 
-1. Get `buggsbounty-hunter-skill.zip` and `SHA256SUMS.txt` from the [latest release](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest). Choose the named asset for a single skill; GitHub's automatic source archives contain the entire repository.
-2. Compare `Get-FileHash .\buggsbounty-hunter-skill.zip -Algorithm SHA256` (PowerShell) or `shasum -a 256 -c SHA256SUMS.txt` (macOS/Linux) with the published checksum.
+1. Get `buggsbounty-hunter-skill.zip` and `SHA256SUMS.txt` from the [latest release](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest). The optional `review-packet.json` is for a separate evaluation. GitHub's automatic source archives contain the entire repository.
+2. Compare `Get-FileHash .\buggsbounty-hunter-skill.zip -Algorithm SHA256` (PowerShell) or `shasum -a 256 buggsbounty-hunter-skill.zip` (macOS/Linux) with the published ZIP checksum.
 3. Extract the `buggsbounty-hunter-skill/` folder into your agent's skills directory, then reload the agent. Keep the folder intact and try the [offline example](#try-it-offline).
 
 To build a compact copy from this checkout, run `./scripts/build-skill.ps1` in PowerShell. Extract `dist/buggsbounty-hunter-skill.zip` into your agent's skills directory. It contains a single discoverable skill, the offline desk, templates, an example and review helpers. The build packages only explicitly listed files and refuses to overwrite an existing ZIP. Use `-Destination <new-path.zip>` to choose a new output.
@@ -197,11 +197,13 @@ Checks establish document integrity. A reviewer still needs to judge the evidenc
 ```bash
 node tests/regressions.mjs
 node --test tests/benchmark.test.mjs BuggsBounty-Review-v2/tests/review.test.cjs
-node BuggsBounty-Review-v2/benchmark/run.cjs
-node benchmark/score.mjs answers.json            # supply fresh blind responses
+node benchmark/workflow.mjs                  # new CLI run, also in the standalone ZIP
+node BuggsBounty-Review-v2/benchmark/run.cjs  # replay of saved advice
+node benchmark/prepare.mjs packet.json       # share only this packet with a fresh reviewer
+node benchmark/score.mjs answers.json        # grade their response from the same checkout
 ```
 
-CI runs the first three commands on Windows and Linux under Node 22 and 24. The desk benchmark uses saved answers. For a new agent evaluation, use the [blind benchmark instructions](benchmark/README.md).
+CI is configured for Windows and Linux under Node 22 and 24. Only the final command grades a supplied response to the 30-case exercise. See the [benchmark instructions](benchmark/README.md) for scoring, version compatibility and limitations.
 
 ## Repository layout
 
@@ -239,7 +241,7 @@ scripts/
   lib/                        yaml-lite, claims, package integrity, cvss, shared enums
   proof-gate.mjs, searches, setup-data, sync-companions, rebuild/
 tests/                        workflow and benchmark scorer regressions
-benchmark/                    blind offline evaluation and metrics
+benchmark/                    CLI benchmark, randomized packets, scorer and results
 examples/export/              fictional example used by finding.mjs example
 BuggsBounty-Review-v2/         independent reviewer desk, shared engine and tests
 templates/                    finding.yaml, REPORT.md, delivery.yaml, approval.yaml

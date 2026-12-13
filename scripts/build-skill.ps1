@@ -9,6 +9,7 @@ $name = 'buggsbounty-hunter-skill'
 $files = @(
     'SKILL.md', 'LICENSE', 'packaging/README.md', 'agents/openai.yaml',
     'templates/finding.yaml', 'templates/REPORT.md', 'templates/approval.yaml', 'templates/delivery.yaml',
+    'benchmark/workflow.mjs',
     'examples/export/record.yaml', 'examples/export/counts.txt', 'examples/export/REPORT.md',
     'references/capabilities.md', 'references/explanation-gate.md', 'references/finding-layout.md',
     'references/review-decisions.md', 'references/session-profile.yaml', 'references/state-model.md',

@@ -56,7 +56,7 @@ The same reviewer separately verifies the [explanation](explanation-gate.md), re
 
 ## 4. Explicit human delivery approval
 
-Only after the human approves the named report, attachments, destination and subject, complete `submission/APPROVAL.yaml` from `templates/approval.yaml`. Use `report_id`, both digests from `--approval-digest`, exact `recipient` and `subject`, `approved_by` and `approved_at` (UTC ISO time after review and explanation verification). Set `status.submission: approved` and checkpoint. Never auto-generate approval from a lint result.
+Only after the human approves the named report, attachments, destination and subject, complete `submission/APPROVAL.yaml` from `templates/approval.yaml`. Use `report_id`, both digests from `--approval-digest`, exact `recipient` and `subject`, `approved_by` and `approved_at`. Use actual UTC ISO timestamps in order: signed decision ≤ explanation verification ≤ approval ≤ external delivery. Future timestamps are rejected. If clocks disagree, reconcile the records before continuing. Set `status.submission: approved` and checkpoint. Never auto-generate approval from a lint result.
 
 ```text
 node scripts/session.mjs checkpoint <dir> state --mode PACKAGE --next "Confirm handoff with the human"

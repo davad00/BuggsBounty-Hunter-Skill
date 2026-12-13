@@ -15,6 +15,9 @@ references/data/*
 /packet.json
 /decision.json
 /answers.json
+/review-packet.json
+/benchmark/answers*.json
+/benchmark/packet*.json
 reviewer-*-private.json
 
 # scratch

@@ -103,13 +103,19 @@ export async function reviewPacket(dir, card) {
 
 const decisionFile = (packet) => `internal/reviews/${packet.digest}.json`;
 
+async function verifiedOutcome(packet, decision) {
+  const result = await B.verifyDecision(packet, decision);
+  if (Date.parse(decision.at) > Date.now()) throw Error('Signed decision is in the future. Check the reviewer and local clocks.');
+  return result;
+}
+
 export async function reviewResult(dir, card) {
   const packet = await reviewPacket(dir, card);
   if (!fs.existsSync(path.join(dir, decisionFile(packet)))) {
     return { result: 'Pending', digest: packet.digest };
   }
   const decision = readJSON(regularFile(dir, decisionFile(packet)));
-  const result = await B.verifyDecision(packet, decision);
+  const result = await verifiedOutcome(packet, decision);
   return { result, digest: packet.digest, reviewer: card.name, at: decision.at };
 }
 
@@ -122,7 +128,7 @@ export async function verifyReview(dir, card) {
 
 export async function applyDecision(dir, card, decision) {
   const packet = await reviewPacket(dir, card);
-  const result = await B.verifyDecision(packet, decision);
+  const result = await verifiedOutcome(packet, decision);
   const file = regularFile(dir, 'finding.yaml');
   const f = Y.read(file);
   if (f.status.submission !== 'unsubmitted' || fs.existsSync(path.join(dir, 'submission', 'APPROVAL.yaml'))) {

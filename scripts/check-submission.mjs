@@ -54,6 +54,7 @@ export async function sendCheck(dir, card) {
     if (!problems.length) {
       const review = await verifyReview(dir, card);
       const approval = Y.read(regularFile(dir, 'submission/APPROVAL.yaml'));
+      if (Date.parse(f.explanation.verified_at) < Date.parse(review.at)) problems.push('Explanation verification predates the signed review.');
       if (Date.parse(approval.approved_at) < Date.parse(review.at)) problems.push('Approval predates the signed review.');
       if (f.explanation.verified_by !== review.reviewer) problems.push('Explanation reviewer must match the trusted signed reviewer.');
     }

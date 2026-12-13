@@ -149,11 +149,13 @@ export function checkApproval(dir, f, packageHash) {
     if (typeof a.approved_by !== 'string' || !a.approved_by.trim()) errors.push('APPROVAL.yaml needs approved_by');
     if (!validTime(a.approved_at) || Date.parse(a.approved_at) < Date.parse(f.explanation?.verified_at)) {
       errors.push('APPROVAL.yaml needs a valid UTC approved_at after verification');
-    }
+    } else if (Date.parse(a.approved_at) > Date.now()) errors.push('APPROVAL.yaml: approved_at is in the future.');
     if (fs.existsSync(path.join(dir, 'submission', 'SEND.lock'))) {
       const lock = Y.read(regularFile(dir, 'submission/SEND.lock'));
       if (!lock.message_id || !validTime(lock.sent_at) || Object.entries(expected).some(([k, v]) => lock[k] !== v)) {
         errors.push('SEND.lock does not match this approval.');
+      } else if (Date.parse(lock.sent_at) > Date.now() || Date.parse(lock.sent_at) < Date.parse(a.approved_at)) {
+        errors.push('SEND.lock cannot predate approval or be in the future.');
       }
     }
   } catch (err) { errors.push(err.message); }

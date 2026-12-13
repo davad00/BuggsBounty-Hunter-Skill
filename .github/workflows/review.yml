@@ -5,6 +5,7 @@ permissions:
 jobs:
   check:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
         node: [22, 24]
@@ -19,6 +20,7 @@ jobs:
       - run: node tests/regressions.mjs
       - run: node --test tests/benchmark.test.mjs BuggsBounty-Review-v2/tests/review.test.cjs
       - run: node BuggsBounty-Review-v2/benchmark/run.cjs
+      - run: node benchmark/prepare.mjs packet.json
       - name: Verify the standalone archive
         shell: pwsh
         run: |
@@ -27,3 +29,5 @@ jobs:
           node dist/unpacked/buggsbounty-hunter-skill/scripts/finding.mjs example dist/sample
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node dist/unpacked/buggsbounty-hunter-skill/scripts/finding.mjs status dist/sample
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node dist/unpacked/buggsbounty-hunter-skill/benchmark/workflow.mjs

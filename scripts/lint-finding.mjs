@@ -199,10 +199,10 @@ export function lintFinding(dir) {
     for (const p of checkApproval(dir, f, packageHash)) add('submission', p);
   }
   const humanOk = packageOk && ex.status === 'human_verified' &&
-    typeof ex.verified_by === 'string' && Boolean(ex.verified_by.trim()) && validTime(ex.verified_at) &&
+    typeof ex.verified_by === 'string' && Boolean(ex.verified_by.trim()) && validTime(ex.verified_at) && Date.parse(ex.verified_at) <= Date.now() &&
     ex.package_sha256 === packageHash && claims.length > 0 && claims.every((c) => c?.review_status === 'supported');
   if (ex.status === 'human_verified' && !humanOk) {
-    addState('Human verification needs a named reviewer, UTC timestamp, matching frozen package hash and supported claims.');
+    addState('Human verification needs a named reviewer, a valid UTC timestamp not in the future, the frozen package hash and supported claims.');
   }
 
   // ---- computed report state from the checks alone

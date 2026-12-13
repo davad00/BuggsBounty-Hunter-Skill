@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Finds one root cause reported by more than one finding. Variants of one root cause belong in one finding
-// (listed under variants), not in duplicate directories. Killed, duplicate and invalid findings are ignored.
+// Flag matching labels for review. Labels alone do not establish a shared cause or remedy.
 // Usage: node scripts/check-roots.mjs <findings-root>
 import path from 'node:path';
 import * as Y from './lib/yaml-lite.mjs';
@@ -26,11 +25,11 @@ if (isMain(import.meta.url)) {
   const root = path.resolve(process.argv[2] ?? '.');
   const dups = findRootDuplicates(root);
   if (!dups.length) {
-    console.log('root_cause_unique: no root cause is reported twice');
+    console.log('No repeated root-cause labels among active records. Different labels may still describe the same cause.');
     process.exit(0);
   }
   for (const d of dups) {
-    console.log(`root cause ${d.root_cause_id} appears in ${d.findings.length} findings: merge them into one finding with variants`);
+    console.log(`Possible duplicate: label ${d.root_cause_id} appears in ${d.findings.length} findings. Compare the documented mechanism and remedy before recommending consolidation.`);
     for (const f of d.findings) console.log(`  ${f.id}  ${f.dir}`);
   }
   process.exit(1);
