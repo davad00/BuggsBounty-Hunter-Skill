@@ -74,6 +74,7 @@ function fix(r) {
   }
   if (r.baseline.outcome === 'normal') gaps.push('Baseline does not show the issue.');
   if (r.baseline.build === r.patched.build) gaps.push('Baseline and patch have the same build identifier.');
+  if (r.reverted?.build === r.patched.build) gaps.push('Reversal is labeled with the patched build. Confirm the actual build.');
   if (gaps.length) return { result: 'inconclusive', reasons: gaps };
   if (r.patched.outcome === 'issue') return { result: 'still_observed', reasons: ['Issue present in the comparable patched sample.'] };
   if (!r.reverted) return { result: 'limited', reasons: ['Absent from the patched sample. No reversal comparison.'] };
@@ -120,5 +121,26 @@ export function inspectRecord(record) {
       return { result: 'computed', reasons: [`CVSS ${version}: ${score.toFixed(1)} (${rating(score)}).`], version, score, rating: rating(score) };
     }
     default: throw Error('Unknown kind. Use citation, triage, fix, timeline or cvss.');
+  }
+}
+
+// Keep the conclusion next to the facts. A positive result applies only to the named check.
+export function inspectionSummary(record, analysis) {
+  const why = analysis.reasons.join(' ');
+  const check = (name, yes) => `${name}: ${yes ? 'Yes' : 'No'}. ${why}`;
+  switch (record.kind) {
+    case 'citation': return check('Exact quotation and matching environment', analysis.result === 'match');
+    case 'triage': return check('Same project and documented cause and correction references', analysis.result === 'linked');
+    case 'fix': return check('Full controlled fix comparison supported', analysis.result === 'supported');
+    case 'timeline': return check('Complete, correctly ordered times', analysis.result === 'ordered');
+    case 'cvss': return why;
+    case 'claim':
+      if (analysis.result === 'unresolved') return why;
+      if (analysis.comparisons[0].review.length && analysis.result === 'unclear') return `Advisory only. ${why}`;
+      return `Advisory only. ${check('Clear support in the passage', analysis.result === 'supports')}`;
+    case 'wording': return analysis.preferred
+      ? `Advisory only. Best-supported draft: ${JSON.stringify(record.drafts[analysis.preferred - 1])}`
+      : `Advisory only. ${why}`;
+    default: throw Error('Unknown record type.');
   }
 }

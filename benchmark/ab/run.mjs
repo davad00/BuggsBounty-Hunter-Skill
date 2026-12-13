@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { hash, serve } from '../paired/run.mjs';
-import { generation, order, prompt, protocolHash, trial, weights } from './protocol.mjs';
+import { generation, order, prompt, protocolHash, trial, weights, prose, advisoryFor, promptHash } from './protocol.mjs';
+import { advise, revision } from '../../scripts/lib/semantic.mjs';
 
 async function main() {
   const [exe, folder, output, device = 'Vulkan0', ...extra] = process.argv.slice(2);
@@ -17,16 +18,27 @@ async function main() {
     if (await hash(path.join(folder, `${id}.gguf`)) !== weights[id].sha256) throw Error(`Unexpected ${id} weight digest.`);
   }
   fs.mkdirSync(output);
+  const start = performance.now();
+  const advice = await advise(prose.map((r) => r.language));
+  const observations = {
+    protocolHash, revision, ms: Math.round(performance.now() - start),
+    scores: advice.map((a, i) => ({
+      id: prose[i].id, scores: a.comparisons.map((c) => c.relation === 'too_long' ? null : [c.contradiction, c.support, c.neutral]),
+    })),
+  };
+  const guidance = advisoryFor(observations);
+  const prompts = promptHash(guidance);
+  fs.writeFileSync(path.join(output, 'text.json'), JSON.stringify(observations) + '\n', { flag: 'wx' });
   for (const id of ids) {
     await serve(binary, path.resolve(folder, `${id}.gguf`), device, async (complete) => {
       await complete(prompt('without', { question: 'Which number is larger?', options: ['One', 'Two'], flip: 0 }));
-      const log = { format: 'bb.ab/1', model: id, modelSha256: weights[id].sha256, protocolHash, runtime, blocks: [] };
+      const log = { format: 'bb.ab/2', model: id, modelSha256: weights[id].sha256, protocolHash, prompts, runtime, blocks: [] };
       for (const round of [0, 1]) {
         for (const condition of order(id, round)) {
           const rows = [];
           for (const item of trial(round)) {
             const start = performance.now();
-            const [letter, input, cached, generated] = await complete(prompt(condition, item));
+            const [letter, input, cached, generated] = await complete(prompt(condition, item, guidance));
             rows.push([item.id, letter, input, cached, generated, Math.round((performance.now() - start) * 100) / 100]);
           }
           log.blocks.push({ condition, round, rows });

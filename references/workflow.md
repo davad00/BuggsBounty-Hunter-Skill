@@ -23,6 +23,7 @@ Work offline from authorized, redacted records. Choose the smallest mode that an
 
 - **Observed:** directly shown in the named record. **Inferred:** plausible interpretation with explicit limits. **Unverified:** missing, inapplicable or failed evidence. **Contradicted:** direct counterevidence. Cite the conflicting records. Put unresolved claims under `Not Verified`, never present them as findings.
 - Split statements that mix an observation, a cause and a consequence. Read the surrounding record for exceptions. For a compound claim, uncertain duplicate or disputed fix, use [decision examples](review-decisions.md). For a typed comparison, use [inspection](inspection.md).
+- If the optional text checker is installed, `node scripts/finding.mjs advise <dir> --json` compares every claim with its cited passages in one read-only batch. Examine contradictions and weak signals first. Recheck any recommendation against the full source, including exceptions outside the cited lines. Never treat model advice as a signature.
 - A local observation supports a local conclusion only. Never infer production behavior, user impact or a successful fix from labels, model output or a passing document check.
 - Hand off a report only after an independent signed decision, explanation verification and explicit human approval for the exact package and destination. Verify `handoff_ready` with `finding.mjs status <dir> --card <trusted-public.json> --json`. Never approve your own work. A `SEND.lock` records an external event; never repeat it.
 

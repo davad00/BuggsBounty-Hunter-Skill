@@ -5,8 +5,9 @@ import path from 'node:path';
 import * as Y from './lib/yaml-lite.mjs';
 import { atomicWrite, isMain, regularFile, textFile } from './lib/util.mjs';
 import { ENUMS } from './lib/enums.mjs';
-import { inspectRecord } from './lib/inspect.mjs';
-import { syncProof, validateClaims } from './lib/claims.mjs';
+import { inspectRecord, inspectionSummary } from './lib/inspect.mjs';
+import { advise } from './lib/semantic.mjs';
+import { passage, syncProof, validateClaims } from './lib/claims.mjs';
 import { addEvidence, readManifest, verifyEvidence } from './evidence.mjs';
 import { checkpoint, noteProgress, resume } from './session.mjs';
 import { lintFinding, snapshotOf } from './lint-finding.mjs';
@@ -20,6 +21,7 @@ const help = `Node 22+ · local findings
   node scripts/finding.mjs example <new-dir>
   node scripts/finding.mjs sync <dir>
   node scripts/finding.mjs inspect <record.json> [--json]
+  node scripts/finding.mjs advise <dir> [--json]
   node scripts/finding.mjs status <dir> [--json] [--card trusted-public.json]`;
 
 export function initFinding(dir, { example = false, id = path.basename(path.resolve(dir)) } = {}) {
@@ -75,6 +77,31 @@ export function syncFinding(dir) {
   if (updated !== text) atomicWrite(file, updated);
   noteProgress(dir, 'claim', { mode: 'REPORT', done: 'Synchronized technical snapshot and citations', next: 'Review the report and run finding.mjs status.' });
   return updated !== text;
+}
+
+// Check only the cited text. Neither a model preference nor a failed model can change a finding.
+export async function adviseFinding(dir) {
+  const f = Y.read(regularFile(dir, 'finding.yaml'));
+  if (f.schema !== 3 || !Array.isArray(f.claims) || !f.claims.length) throw Error('Expected a schema 3 finding with claims.');
+  const evidence = verifyEvidence(dir);
+  if (!evidence.ok) throw Error(evidence.problems.join('\n'));
+  const claims = validateClaims(dir, f.claims, readManifest(dir).entries, f.target?.environment);
+  if (claims.problems.length) throw Error(claims.problems.join('\n'));
+  const records = [];
+  const report = f.claims.map((claim) => {
+    const refs = claim.evidence.filter((e) => e.lines != null);
+    const citations = refs.map((e) => `${e.path}:${e.lines}`);
+    if (!refs.length) return { id: claim.id, citations, signal: 'not_checked' };
+    const source = refs.map((e) => passage(dir, e).quote).join('\n\n');
+    records.push({ kind: 'claim', statement: claim.text, source });
+    return { id: claim.id, citations, index: records.length - 1 };
+  });
+  const checks = records.length ? await advise(records) : [];
+  return report.map(({ index, ...row }) => {
+    if (index === undefined) return row;
+    const check = checks[index];
+    return { ...row, signal: check.result, reasons: check.reasons, scores: check.comparisons[0] };
+  });
 }
 
 export async function findingStatus(dir, card) {
@@ -150,8 +177,15 @@ if (isMain(import.meta.url)) {
     else if (!dir) throw Error(help);
     else if (cmd === 'inspect' && (!args.length || (args.length === 1 && args[0] === '--json'))) {
       const item = readJSON(dir);
-      const analysis = inspectRecord(item);
-      console.log(args.length ? JSON.stringify(analysis, null, 2) : `${analysis.result}: ${analysis.reasons.join(' ')}`);
+      const analysis = ['claim', 'wording'].includes(item?.kind) ? (await advise([item]))[0] : inspectRecord(item);
+      const summary = inspectionSummary(item, analysis);
+      console.log(args.length ? JSON.stringify({ ...analysis, summary }, null, 2) : summary);
+    } else if (cmd === 'advise' && (!args.length || (args.length === 1 && args[0] === '--json'))) {
+      const checks = await adviseFinding(dir);
+      console.log(args.length ? JSON.stringify({ advisory: true, checks }, null, 2) : [
+        'Local text suggestions only. Review the surrounding records and any counterevidence.',
+        ...checks.map((r) => `${r.id}: ${r.signal} · ${r.citations.join(', ') || 'No passage to check'}${r.reasons ? ` — ${r.reasons.join(' ')}` : ''}`),
+      ].join('\n'));
     } else if ((cmd === 'init' && args.length <= 1) || (cmd === 'example' && !args.length)) {
       initFinding(dir, { example: cmd === 'example', id: args[0] });
       console.log(`Created ${cmd === 'example' ? 'fictional example' : 'draft'} in ${dir}. Run finding.mjs status on this directory.`);

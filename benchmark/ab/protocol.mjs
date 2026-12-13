@@ -1,12 +1,13 @@
 // Both conditions receive the same task and raw records. Only the skill has its entry and inspector.
 import fs from 'node:fs';
 import { digest, sha256 } from '../../scripts/lib/util.mjs';
-import { inspectRecord } from '../../scripts/lib/inspect.mjs';
+import { inspectRecord, inspectionSummary } from '../../scripts/lib/inspect.mjs';
+import { advice, assets, revision } from '../../scripts/lib/semantic.mjs';
 import { models } from '../paired/protocol.mjs';
 
 export const conditions = ['without', 'with'];
 export const weights = Object.fromEntries(Object.entries(models).map(([id, { name, sha256 }]) => [id, { name, sha256 }]));
-export const generation = { temperature: 0, seed: 62041, n_predict: 1, grammar: 'root ::= [AB]', cache_prompt: true, id_slot: 0 };
+export const generation = { temperature: 0, seed: 33471, n_predict: 1, grammar: 'root ::= [AB]', cache_prompt: true, id_slot: 0 };
 export const skill = fs.readFileSync(new URL('../../SKILL.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n').trim();
 const raw = JSON.parse(fs.readFileSync(new URL('cases.json', import.meta.url), 'utf8'));
 const instruction = 'Review the fictional record. Choose the best-supported answer. Respond with exactly one letter, A or B.';
@@ -16,8 +17,10 @@ const arm = ([build, sample, environment, control, outcome]) => ({ build, sample
 function expand([id, a, b, c, d, e]) {
   const options = ['Yes', 'No'];
   switch (id[0]) {
-    case 'E': return { id, question: `${a} Is the whole claim established by this record?`, options };
-    case 'R': return { id, question: a, options: [b, c] };
+    case 'E': return { id, question: `Source: ${a}\nStatement: ${b}\nDoes the source support the whole statement?`, options,
+      language: { kind: 'claim', source: a, statement: b } };
+    case 'R': return { id, question: `Source: ${a}\nWhich wording is better supported by this source?`, options: [b, c],
+      language: { kind: 'wording', source: a, drafts: [b, c].sort() } };
     case 'C': return { id, question: 'Does the quote exactly match the specified 1-based lines, including case, and the claimed environment match the source?',
       record: { kind: 'citation', source: a, lines: b, quote: c, environment: d, claimedEnvironment: e }, options };
     case 'S': return { id, question: 'What is the CVSS score for this vector?', record: { kind: 'cvss', vector: a }, options: [b, c] };
@@ -32,6 +35,7 @@ function expand([id, a, b, c, d, e]) {
 }
 
 export const cases = raw.map(expand);
+export const prose = cases.filter((item) => item.language);
 export function order(model, round) {
   return (Number(model === 'smollm') ^ round) ? [...conditions].reverse() : [...conditions];
 }
@@ -44,17 +48,43 @@ export function trial(round) {
   }).sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 }
 
-export function prompt(condition, { question, options, record, flip }) {
+// Rebuild advisory text from the logged scores, never from the key. Drafts are sorted by text
+// independently of the option positions and compared separately against the same source.
+export function advisoryFor(log) {
+  if (!Array.isArray(log?.scores) || log.scores.length !== prose.length ||
+      log.revision !== revision || log.protocolHash !== protocolHash || !Number.isFinite(log.ms) || log.ms < 0) {
+    throw Error('Incomplete or mismatched text inspection.');
+  }
+  return new Map(prose.map(({ id, language }, i) => {
+    const row = log.scores[i];
+    if (row.id !== id) throw Error(`Missing or reordered text inspection ${id}.`);
+    return [id, inspectionSummary(language, advice(language, row.scores))];
+  }));
+}
+
+export function prompt(condition, { id, question, options, record, language, flip }, guidance) {
   if (!conditions.includes(condition)) throw Error('Only with and without are supported.');
   const system = condition === 'with' ? `${skill}\n\n${instruction}` : instruction;
   const facts = record ? `Record: ${JSON.stringify(record)}\n` : '';
-  const check = condition === 'with' && record ? `Local inspection: ${inspectRecord(record).reasons.join(' ')}\n` : '';
-  const task = `${facts}${check}${question}\nA. ${options[flip]}\nB. ${options[1 - flip]}\nRespond with A or B.`;
+  let check = '';
+  if (condition === 'with') {
+    const result = language ? guidance?.get(id) : inspectionSummary(record, inspectRecord(record));
+    if (!result) throw Error(`Missing inspector result for ${id}`);
+    check = `Local inspection: ${result}\n`;
+  }
+  const task = `${facts}${question}\nA. ${options[flip]}\nB. ${options[1 - flip]}\n${check}Respond with A or B.`;
   return `<|im_start|>system\n${system}<|im_end|>\n<|im_start|>user\n${task}<|im_end|>\n<|im_start|>assistant\n`;
 }
 
+const placeholders = new Map(prose.map(({ id }) => [id, '<local text inspection>']));
+const sourceDigest = (file) => sha256(fs.readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\r\n/g, '\n'));
 export const protocolHash = digest({
-  weights, generation, conditions, skill,
+  weights, generation, conditions, skill, revision, assets,
+  inspector: ['../../scripts/lib/semantic.mjs', '../../scripts/lib/inspect.mjs', '../../scripts/semantic.py'].map(sourceDigest),
   orders: Object.keys(weights).map((m) => [order(m, 0), order(m, 1)]),
-  prompts: [0, 1].map((round) => trial(round).map((row) => [row.id, ...conditions.map((arm) => sha256(prompt(arm, row)))])),
+  prompts: [0, 1].map((round) => trial(round).map((row) => [row.id, ...conditions.map((arm) => sha256(prompt(arm, row, placeholders)))])),
 });
+
+export function promptHash(guidance) {
+  return digest([0, 1].map((round) => trial(round).map((row) => conditions.map((arm) => sha256(prompt(arm, row, guidance))))));
+}

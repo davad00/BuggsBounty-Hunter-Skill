@@ -19,6 +19,7 @@ $files = @(
     'scripts/session.mjs', 'scripts/lib/claims.mjs', 'scripts/lib/cvss.mjs', 'scripts/lib/enums.mjs',
     'scripts/lib/package.mjs', 'scripts/lib/util.mjs', 'scripts/lib/yaml-lite.mjs',
     'scripts/lib/inspect.mjs', 'scripts/lib/first/cvss40.mjs', 'scripts/lib/first/LICENSE',
+    'scripts/lib/semantic.mjs', 'scripts/semantic.py', 'scripts/setup-semantic.mjs',
     'BuggsBounty-Review-v2/index.html', 'BuggsBounty-Review-v2/reviewer.html',
     'BuggsBounty-Review-v2/desk/mark.svg', 'BuggsBounty-Review-v2/desk/style.css',
     'BuggsBounty-Review-v2/desk/app.js', 'BuggsBounty-Review-v2/desk/ui.js',

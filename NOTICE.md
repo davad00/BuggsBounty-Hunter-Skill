@@ -17,6 +17,8 @@ Sources: Trail of Bits blog and skills, trailofbits.com/mcp, OpenAI `security-th
 
 ## Not redistributed (downloaded by the user)
 
+The optional text advisor uses [cross-encoder/nli-deberta-v3-base](https://huggingface.co/cross-encoder/nli-deberta-v3-base/tree/6c749ce3425cd33b46d187e45b92bbf96ee12ec7) (Apache-2.0) with a pinned ONNX file and tokenizer. `scripts/setup-semantic.mjs` sets up a separate local environment. The model and Python libraries are not bundled.
+
 `node scripts/setup-data.mjs` downloads these onto your machine. They are not part of this repository.
 
 - https://github.com/reddelexc/hackerone-reports (`data.csv`), disclosed HackerOne report metadata. No license is declared upstream.
