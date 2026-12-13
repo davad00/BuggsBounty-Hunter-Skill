@@ -1,0 +1,4 @@
+interface:
+  display_name: "BuggsBounty Review"
+  short_description: "Check evidence, prepare reports and verify approvals"
+  default_prompt: "Use $buggsbounty-review to check my redacted workspace and list what remains unverified."

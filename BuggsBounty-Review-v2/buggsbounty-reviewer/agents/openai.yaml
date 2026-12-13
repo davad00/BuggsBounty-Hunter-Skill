@@ -1,0 +1,4 @@
+interface:
+  display_name: "BuggsBounty Reviewer"
+  short_description: "Give a second opinion on supplied report evidence"
+  default_prompt: "Use $buggsbounty-reviewer to assess each claim against the attached review packet."

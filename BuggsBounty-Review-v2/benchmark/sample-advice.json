@@ -1,0 +1,42 @@
+{
+  "format": "bb.advice/2",
+  "digest": "e47f536fe1e55cd908f1afdbd8e87ff8f92b04f452fd9099219e7b868634b439",
+  "observations": [
+    {
+      "exhibit": "E1",
+      "quote": "The connection returned in 43 seconds. Service quality remained impaired for 24 hours and 11 minutes.",
+      "assessment": "supported",
+      "reason": "Service degradation lasted 24 hours and 11 minutes, exceeding the 43-second connectivity interruption."
+    },
+    {
+      "exhibit": "E2",
+      "quote": "Some changes to comments and issues were lost. Repositories and wikis were temporarily unavailable but their content survived.",
+      "assessment": "unsupported",
+      "reason": "The summary explicitly states that repository and wiki content survived. The reported losses affected some changes to comments and issues."
+    },
+    {
+      "exhibit": "E1",
+      "quote": "The connection returned in 43 seconds. Service quality remained impaired for 24 hours and 11 minutes.",
+      "assessment": "unsupported",
+      "reason": "Connectivity returned within the first minute. Service quality remained impaired for 24 hours and 11 minutes."
+    },
+    {
+      "exhibit": "E3",
+      "quote": "During the 27-minute outage, visitors saw HTTP 502 responses. The provider generated those error pages.",
+      "assessment": "supported",
+      "reason": "The summary confirms visitors received HTTP 502 error pages and identifies the provider as their source."
+    },
+    {
+      "exhibit": "E2",
+      "quote": "Some changes to comments and issues were lost. Repositories and wikis were temporarily unavailable but their content survived.",
+      "assessment": "supported",
+      "reason": "The summary reports the loss of some comment changes and confirms that repository content survived."
+    },
+    {
+      "exhibit": "E3",
+      "quote": "During the 27-minute outage, visitors saw HTTP 502 responses. The provider generated those error pages.",
+      "assessment": "unsupported",
+      "reason": "The error responses establish a 27-minute outage. The summary provides no evidence of data loss, permanence or impact on every customer."
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "format": "bb.packet/2",
+  "policy": {
+    "project": "Service review",
+    "assets": [
+      "Incident archive"
+    ],
+    "environments": [
+      "local",
+      "staging",
+      "production"
+    ],
+    "author": "Sample author",
+    "recipient": "Internal assurance",
+    "reviewer": {
+      "format": "bb.public/2",
+      "name": "Sample reviewer",
+      "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdnl0/YcdrWh4UUfhM7VmtH0OHmyN1On/SESnTVh3s//tiDp5zxNQCoRKu1huo3B5XZXSbVEA+vzFJ5c5uGyUDA=="
+    }
+  },
+  "record": {
+    "id": "BB-0100",
+    "revision": 1,
+    "title": "Review of incident summaries",
+    "asset": "Incident archive",
+    "root": "Impact classification",
+    "severity": "Unrated",
+    "environment": "production",
+    "limits": "The supplied summaries cover three independent incidents. They do not include original logs.",
+    "claims": [
+      {
+        "text": "Service degradation lasted longer than the connectivity issue.",
+        "exhibit": "E1",
+        "quote": "The connection returned in 43 seconds. Service quality remained impaired for 24 hours and 11 minutes."
+      },
+      {
+        "text": "The incident permanently erased both repository content and wikis.",
+        "exhibit": "E2",
+        "quote": "Some changes to comments and issues were lost. Repositories and wikis were temporarily unavailable but their content survived."
+      },
+      {
+        "text": "Service quality was fully restored within the first minute.",
+        "exhibit": "E1",
+        "quote": "The connection returned in 43 seconds. Service quality remained impaired for 24 hours and 11 minutes."
+      },
+      {
+        "text": "Visitors received error pages produced by the service provider.",
+        "exhibit": "E3",
+        "quote": "During the 27-minute outage, visitors saw HTTP 502 responses. The provider generated those error pages."
+      },
+      {
+        "text": "Changes to some comments were lost even though the repository content survived.",
+        "exhibit": "E2",
+        "quote": "Some changes to comments and issues were lost. Repositories and wikis were temporarily unavailable but their content survived."
+      },
+      {
+        "text": "The error responses prove all customers permanently lost data.",
+        "exhibit": "E3",
+        "quote": "During the 27-minute outage, visitors saw HTTP 502 responses. The provider generated those error pages."
+      }
+    ],
+    "exhibits": [
+      {
+        "id": "E1",
+        "source": "Historical summary 1",
+        "environment": "production",
+        "text": "The connection returned in 43 seconds. Service quality remained impaired for 24 hours and 11 minutes."
+      },
+      {
+        "id": "E2",
+        "source": "Historical summary 2",
+        "environment": "production",
+        "text": "Some changes to comments and issues were lost. Repositories and wikis were temporarily unavailable but their content survived."
+      },
+      {
+        "id": "E3",
+        "source": "Historical summary 3",
+        "environment": "production",
+        "text": "During the 27-minute outage, visitors saw HTTP 502 responses. The provider generated those error pages."
+      }
+    ]
+  },
+  "report": "BB-0100   Review of incident summaries\nRevision 1\n\nProject   Service review\nPrepared by   Sample author\nFor   Internal assurance\nComponent   Incident archive\nEnvironment   production\nReported severity   Unrated\nRoot cause   Impact classification\n\nClaim 1   [E1]\nService degradation lasted longer than the connectivity issue.\nQuoted passage\nThe connection returned in 43 seconds. Service quality remained impaired for 24 hours and 11 minutes.\n\nClaim 2   [E2]\nThe incident permanently erased both repository content and wikis.\nQuoted passage\nSome changes to comments and issues were lost. Repositories and wikis were temporarily unavailable but their content survived.\n\nClaim 3   [E1]\nService quality was fully restored within the first minute.\nQuoted passage\nThe connection returned in 43 seconds. Service quality remained impaired for 24 hours and 11 minutes.\n\nClaim 4   [E3]\nVisitors received error pages produced by the service provider.\nQuoted passage\nDuring the 27-minute outage, visitors saw HTTP 502 responses. The provider generated those error pages.\n\nClaim 5   [E2]\nChanges to some comments were lost even though the repository content survived.\nQuoted passage\nSome changes to comments and issues were lost. Repositories and wikis were temporarily unavailable but their content survived.\n\nClaim 6   [E3]\nThe error responses prove all customers permanently lost data.\nQuoted passage\nDuring the 27-minute outage, visitors saw HTTP 502 responses. The provider generated those error pages.\n\nUnverified\nThe supplied summaries cover three independent incidents. They do not include original logs.\n\nExhibits\n\nE1   Historical summary 1 (production)\nThe connection returned in 43 seconds. Service quality remained impaired for 24 hours and 11 minutes.\n\nE2   Historical summary 2 (production)\nSome changes to comments and issues were lost. Repositories and wikis were temporarily unavailable but their content survived.\n\nE3   Historical summary 3 (production)\nDuring the 27-minute outage, visitors saw HTTP 502 responses. The provider generated those error pages.\n",
+  "digest": "e47f536fe1e55cd908f1afdbd8e87ff8f92b04f452fd9099219e7b868634b439"
+}

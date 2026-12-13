@@ -7,6 +7,18 @@ description: Authorized bug bounty and web/API/mobile security testing as a stat
 
 A harness-neutral state machine for authorized security research. The core needs only the capabilities in `references/capabilities.md`. Research moves fast. External boundaries (vendor contact, sending, production changes) are gated.
 
+## Fast path (read this first)
+
+When a task asks for an assessment and a report, do this, in order:
+
+1. **Write the report skeleton now.** If `report-format.md` is in the working folder, copy it to `report.md`. Otherwise use `templates/REPORT.md`. Fill in the Scope section. Do this before any testing.
+2. **Test.** For each lead, find a request that proves it and a control that shows the difference. Stop on dead ends quickly. Read only the one playbook that matches the lead.
+3. **Add each verified finding to `report.md` as soon as it is proven.** A finding needs the exact request, the response excerpt, the impact you demonstrated, the reproduction steps and the limits. An unproven lead is not a finding.
+4. **Checkpoint every 10 minutes.** Re-save `report.md` with the findings so far, even if the work is unfinished. A report with two verified findings beats an unwritten report with twenty.
+5. **Stop and finish the report** when the time budget is nearly used or the leads run out. List what was not verified under "Not verified".
+
+The rest of this file explains the rules behind these steps. Open the references only when a step needs them.
+
 ## Before anything else
 
 1. Read the session profile if one is declared (`references/session-profile.yaml` is the template). Follow its tooling, autonomy and submission settings. If a setting is missing, ask once and record the answer.
