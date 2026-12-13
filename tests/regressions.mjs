@@ -1,17 +1,23 @@
 // Regression suite for the mechanical checks. Each test is a failure mode seen in real work.
-// Run: bun tests/regressions.mjs   (or: node tests/regressions.mjs)
+// Run: node tests/regressions.mjs (Node 22+)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import * as Y from '../scripts/lib/yaml-lite.mjs';
 import { validateCvss, score31 } from '../scripts/lib/cvss.mjs';
 import { REPORT_HEADINGS } from '../scripts/lib/enums.mjs';
 import { scanText } from '../scripts/scan-secrets.mjs';
 import { addEvidence, verifyEvidence } from '../scripts/evidence.mjs';
 import { lintFinding, snapshotOf } from '../scripts/lint-finding.mjs';
-import { checkPackage, sendCheck, recordSent, freeze } from '../scripts/check-submission.mjs';
+import { checkPackage, sendCheck, recordSent, freeze, approvalDigest } from '../scripts/check-submission.mjs';
+import { applyDecision, reviewPacket, verifyReview, reviewWorkspace } from '../scripts/review.mjs';
+import B from '../BuggsBounty-Review-v2/buggsbounty-review/scripts/core.js';
+import { migrate } from '../scripts/migrate-finding.mjs';
+import { checkpoint, resume } from '../scripts/session.mjs';
+import { initFinding, syncFinding, findingStatus } from '../scripts/finding.mjs';
 import { findRootDuplicates } from '../scripts/check-roots.mjs';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-tests-'));
@@ -23,7 +29,7 @@ const SELF = fileURLToPath(import.meta.url);
 
 function baseFinding() {
   return {
-    schema: 2,
+    schema: 3, revision: 1,
     id: 'BB-0001',
     root_cause_id: 'RC-IDOR-INVOICE',
     title: 'Invoice IDOR',
@@ -43,8 +49,12 @@ function baseFinding() {
 
 function writeReport(dir, f, { omit = [], snapshot, extra = '' } = {}) {
   const snap = snapshot ?? snapshotOf(f.status);
+  const body = {
+    Severity: f.cvss.vector,
+    Proof: f.claims.flatMap((c) => c.evidence.map((r) => `${c.id} ${r.path}:${r.lines}`)).join('\n'),
+  };
   const sections = REPORT_HEADINGS.filter((h) => !omit.includes(h))
-    .map((h) => `## ${h}\n\nText for ${h}.\n`)
+    .map((h) => `## ${h}\n\n${body[h] || `Text for ${h}.`}\n`)
     .join('\n');
   fs.writeFileSync(path.join(dir, 'REPORT.md'), `# ${f.title}\n\n<!-- status-snapshot: ${snap} -->\n\n${sections}\n${extra}`);
 }
@@ -59,7 +69,11 @@ function mkFinding(mutate = () => {}, opts = {}) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), opts.evidenceText ?? 'GET /api/Invoices/2 HTTP/1.1\nHTTP/1.1 200 OK\n{"tenant":"B"}\n');
     addEvidence(dir, rel, { command: 'curl -s http://127.0.0.1:3100/api/Invoices/2', environment: 'local', data: 'synthetic', resultClass: opts.resultClass });
-    f.claims = [{ id: 'C1', text: 'Tenant A reads invoice 2 of tenant B', evidence: [rel] }];
+    f.claims = [{
+      id: 'C1', text: 'Tenant A reads invoice 2 of tenant B', classification: 'observed',
+      confidence: 'medium', review_status: 'pending', limitations: [], environment: 'local',
+      evidence: [{ path: rel, lines: '1' }],
+    }];
   }
   mutate(f);
   Y.write(path.join(dir, 'finding.yaml'), f);
@@ -107,6 +121,7 @@ test('CVSS 4.0 needs a calculator score with score_source before it passes', () 
   const vec = 'CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N';
   assert.equal(validateCvss({ version: '4.0', vector: vec, score: 5.3 }).ok, false);
   assert.equal(validateCvss({ version: '4.0', vector: vec, score: 5.3, score_source: 'first-calculator' }).ok, true);
+  assert.equal(validateCvss({ version: '4.0', vector: vec, score: 53, score_source: 'first-calculator' }).ok, false);
 });
 
 test('secret scanner finds AWS-style keys and emails, and honours an allow list', () => {
@@ -258,8 +273,8 @@ test('a frozen package verifies; changing the report afterwards breaks it', () =
 
 test('a package that names another finding is rejected', () => {
   const dir = mkFinding(undefined, { extra: 'See also BB-0002 for the related issue.\n' });
-  freeze(dir);
-  assert.ok(checkPackage(dir).problems.some((p) => p.includes('references another finding (BB-0002)')));
+  assert.throws(() => freeze(dir), /references another finding \(BB-0002\)/);
+  assert.equal(fs.existsSync(path.join(dir, 'submission')), false);
 });
 
 test('internal notes placed into the package are rejected', () => {
@@ -267,45 +282,315 @@ test('internal notes placed into the package are rejected', () => {
   freeze(dir);
   fs.mkdirSync(path.join(dir, 'submission', 'internal'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'submission', 'internal', 'estimate.md'), 'expected payout 5000\n');
-  assert.ok(checkPackage(dir).problems.some((p) => p.includes('not allowed in the package: internal/estimate.md')));
+  assert.ok(checkPackage(dir).problems.some((p) => p.includes('not allowed in the package: internal')));
 });
 
 test('a secret inside the package is rejected even when the report is clean', () => {
-  const dir = mkFinding(undefined, { evidenceFile: 'evidence/req-002.txt', evidenceText: 'Cookie: session=abcdef123456\n' });
+  const dir = mkFinding();
   freeze(dir);
+  fs.writeFileSync(path.join(dir, 'submission', 'content', 'evidence', 'req-001.txt'), 'Cookie: session=abcdef123456\n');
   assert.ok(checkPackage(dir).problems.some((p) => p.includes('session_material')));
 });
 
-test('prepare never creates a send record, and send-check fails without human approval', () => {
+test('prepare never creates a send record, and send-check fails without human approval', async () => {
   const dir = mkFinding();
   freeze(dir);
   checkPackage(dir);
   assert.equal(fs.existsSync(path.join(dir, 'submission', 'SEND.lock')), false);
   assert.equal(fs.existsSync(path.join(dir, 'submission', 'APPROVAL.yaml')), false);
-  const s = sendCheck(dir);
+  const s = await sendCheck(dir);
   assert.equal(s.ok, false);
   assert.ok(s.problems.some((p) => p.includes('APPROVAL.yaml is missing')));
 });
 
-test('send-check passes only with approval for this exact package hash; record-sent writes one lock', () => {
+const password = crypto.randomUUID();
+const reviewer = await B.createKey('Independent reviewer', password);
+const route = { author: 'Case author', recipient_label: 'Quality team', recipient: 'security@vendor.example', subject: 'BB-0001 Invoice IDOR' };
+
+function ready() {
   const dir = mkFinding();
   freeze(dir);
-  const manifest = Y.read(path.join(dir, 'submission', 'MANIFEST.yaml'));
+  Y.write(path.join(dir, 'internal', 'delivery.yaml'), route);
+  return dir;
+}
+
+function approve(dir) {
+  const file = path.join(dir, 'finding.yaml');
+  const f = Y.read(file);
+  const hashes = approvalDigest(dir);
+  const now = new Date().toISOString();
+  f.explanation = { status: 'human_verified', verified_by: reviewer.card.name, verified_at: now, package_sha256: hashes.package_sha256 };
+  f.status.report = 'human_verified';
+  f.status.submission = 'approved';
+  Y.write(file, f);
   const approval = {
-    report_id: 'BB-0001',
-    report_sha256: manifest.report_sha256,
-    recipient: 'security@vendor.example',
-    subject: 'BB-0001 Invoice IDOR',
-    approved_by: 'Dave',
-    approved_at: '2026-12-12T12:00:00Z',
+    report_id: f.id, ...hashes, recipient: route.recipient, subject: route.subject,
+    approved_by: 'Approver', approved_at: now,
   };
-  Y.write(path.join(dir, 'submission', 'APPROVAL.yaml'), { ...approval, report_sha256: 'a'.repeat(64) });
-  assert.ok(sendCheck(dir).problems.some((p) => p.includes('different report hash')));
   Y.write(path.join(dir, 'submission', 'APPROVAL.yaml'), approval);
-  assert.equal(sendCheck(dir).ok, true);
-  const lock = recordSent(dir, 'msg-123');
+  return approval;
+}
+
+async function sign(dir, outcome = 'support') {
+  const packet = await reviewPacket(dir, reviewer.card);
+  const votes = packet.record.claims.map(() => ({ outcome, reason: 'Independent reading of the supplied sample and limitations.' }));
+  const decision = await B.sign(packet, reviewer, password, votes);
+  await applyDecision(dir, reviewer.card, decision);
+  return decision;
+}
+
+test('approval for the full package, independent signature and one lock survive delivery', async () => {
+  const dir = ready();
+  await sign(dir);
+  const approval = approve(dir);
+  const a = path.join(dir, 'submission', 'APPROVAL.yaml');
+  for (const key of ['package_sha256', 'approval_sha256', 'subject', 'recipient']) {
+    Y.write(a, { ...approval, [key]: 'different' });
+    assert.ok((await sendCheck(dir, reviewer.card)).problems.some((p) => p.includes(key)));
+  }
+  Y.write(a, approval);
+  noProblems(lintFinding(dir));
+  checkpoint(dir, 'blocker', { blocker: 'Unresolved review question' });
+  assert.ok((await sendCheck(dir, reviewer.card)).problems.some((p) => p.includes('session blockers')));
+  checkpoint(dir, 'state', { resolve: 'Unresolved review question' });
+  assert.equal((await sendCheck(dir, reviewer.card)).ok, true);
+  assert.equal((await findingStatus(dir)).handoff_ready, false);
+  assert.equal((await findingStatus(dir, reviewer.card)).handoff_ready, true);
+  const lock = await recordSent(dir, 'msg-123', reviewer.card);
   assert.equal(lock.message_id, 'msg-123');
-  assert.throws(() => recordSent(dir, 'msg-456'), /SEND.lock exists|already recorded/);
+  assert.equal(lock.package_sha256, approval.package_sha256);
+  noProblems(lintFinding(dir));
+  assert.equal(checkPackage(dir).ok, true);
+  assert.equal(resume(dir).status.submission, 'sent');
+  assert.equal((await findingStatus(dir, reviewer.card)).handoff_ready, false);
+  await assert.rejects(recordSent(dir, 'msg-456', reviewer.card), /SEND.lock exists|already recorded/);
+});
+
+test('draft with matching approval and pending explanation cannot pass', async () => {
+  const dir = ready();
+  const original = Y.read(path.join(dir, 'finding.yaml'));
+  approve(dir);
+  Y.write(path.join(dir, 'finding.yaml'), original);
+  const result = await sendCheck(dir, reviewer.card);
+  assert.ok(!result.ok && result.problems.some((p) => p.includes('human_verified')));
+});
+
+test('review desk workspace and packet agree; signatures are mandatory even with plausible YAML', async () => {
+  const dir = ready();
+  const w = await reviewWorkspace(dir, reviewer.card);
+  const packet = await B.prepare(w, 'BB-0001');
+  assert.deepEqual(packet, await reviewPacket(dir, reviewer.card));
+  assert.equal(packet.record.claims[0].quote, 'GET /api/Invoices/2 HTTP/1.1');
+  assert.ok(!JSON.stringify(packet).includes(route.recipient));
+  const f = Y.read(path.join(dir, 'finding.yaml'));
+  f.claims[0].review_status = 'supported';
+  Y.write(path.join(dir, 'finding.yaml'), f);
+  approve(dir);
+  assert.equal((await sendCheck(dir, reviewer.card)).ok, false);
+});
+
+test('a signed return cannot become approval or be overwritten', async () => {
+  const dir = ready();
+  const decision = await sign(dir, 'return');
+  await assert.rejects(verifyReview(dir, reviewer.card), /returned/);
+  await assert.rejects(applyDecision(dir, reviewer.card, decision), /EEXIST/);
+  assert.equal(Y.read(path.join(dir, 'finding.yaml')).claims[0].review_status, 'returned');
+  assert.equal((await findingStatus(dir, reviewer.card)).signature, 'Returned');
+});
+
+test('a new revision with identical report bytes cannot reuse a signed decision', async () => {
+  const dir = ready();
+  const decision = await sign(dir);
+  const next = path.join(TMP, 'next-revision');
+  assert.equal(migrate(dir, next).revision, 2);
+  freeze(next);
+  Y.write(path.join(next, 'internal', 'delivery.yaml'), route);
+  await assert.rejects(applyDecision(next, reviewer.card, decision), /another version or packet/);
+  assert.equal((await verifyReview(dir, reviewer.card)).digest, decision.digest);
+});
+
+test('recomputed routing approval cannot reuse the original signed review', async () => {
+  const dir = ready();
+  await sign(dir);
+  Y.write(path.join(dir, 'internal', 'delivery.yaml'), { ...route, recipient: 'new@example.invalid' });
+  const a = approve(dir);
+  Y.write(path.join(dir, 'submission', 'APPROVAL.yaml'), { ...a, recipient: 'new@example.invalid' });
+  noProblems(lintFinding(dir));
+  assert.equal((await sendCheck(dir, reviewer.card)).ok, false);
+});
+
+test('a replaced attachment fails even after updating the file list', () => {
+  const dir = ready();
+  const sub = path.join(dir, 'submission');
+  const manifest = Y.read(path.join(sub, 'MANIFEST.yaml'));
+  const entry = manifest.files.find((x) => x.path.endsWith('req-001.txt'));
+  fs.appendFileSync(path.join(sub, 'content', entry.path), 'change');
+  entry.sha256 = '0'.repeat(64);
+  Y.write(path.join(sub, 'MANIFEST.yaml'), manifest);
+  assert.match(checkPackage(dir).problems.join(' '), /digest mismatch/);
+});
+
+test('a reviewer can inspect every packaged file and return an attachment independently', async () => {
+  const dir = mkFinding();
+  fs.mkdirSync(path.join(dir, 'harness'));
+  fs.writeFileSync(path.join(dir, 'harness', 'notes.txt'), 'Fictional comparison method used for this record.');
+  const manifest = freeze(dir);
+  Y.write(path.join(dir, 'internal', 'delivery.yaml'), route);
+  const packet = await reviewPacket(dir, reviewer.card);
+  const files = packet.record.exhibits.map((e) => e.source).sort();
+  assert.deepEqual(files, manifest.files.map((e) => e.path).sort());
+  const attachment = packet.record.exhibits.find((e) => e.source === 'harness/notes.txt');
+  const votes = packet.record.claims.map((c) => ({
+    outcome: c.exhibit === attachment.id ? 'return' : 'support',
+    reason: 'The supplemental record requires a separate privacy review.',
+  }));
+  const decision = await B.sign(packet, reviewer, password, votes);
+  assert.equal(await applyDecision(dir, reviewer.card, decision), 'Returned');
+  approve(dir);
+  assert.equal((await sendCheck(dir, reviewer.card)).ok, false);
+  assert.throws(() => syncFinding(dir), /frozen|approved/);
+});
+
+test('review compatibility and uncited files block freezing before creating a package', () => {
+  const insufficient = mkFinding(undefined, { evidenceText: 'one\n' });
+  assert.throws(() => freeze(insufficient), /Review preflight failed/);
+  assert.equal(fs.existsSync(path.join(insufficient, 'submission')), false);
+  const dir = mkFinding();
+  fs.writeFileSync(path.join(dir, 'evidence', 'other.txt'), 'This file was not cited in any claim.');
+  addEvidence(dir, 'evidence/other.txt', { command: 'Fixture', environment: 'local', data: 'synthetic' });
+  assert.throws(() => freeze(dir), /uncited/);
+  assert.equal(fs.existsSync(path.join(dir, 'submission')), false);
+});
+
+test('manual reports must cite exact line ranges and the matching severity vector', () => {
+  const dir = mkFinding();
+  const file = path.join(dir, 'REPORT.md');
+  const original = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, original.replace('req-001.txt:1', 'req-001.txt:12').replace('/C:L/', '/C:N/'));
+  const lint = lintFinding(dir);
+  assert.ok(has(lint, 'structure', 'Proof must cite'));
+  assert.ok(has(lint, 'structure', 'CVSS vector'));
+});
+
+test('sync refreshes stale claims, preserving notes, CRLF and manual edits inside the managed region', () => {
+  const dir = path.join(TMP, 'sync sample');
+  initFinding(dir, { example: true });
+  const file = path.join(dir, 'REPORT.md');
+  const yaml = path.join(dir, 'finding.yaml');
+  const note = 'Reviewer note outside the generated passage.';
+  fs.writeFileSync(file, (fs.readFileSync(file, 'utf8') + '\n' + note).replace(/\r?\n/g, '\r\n'));
+  const f = Y.read(yaml);
+  f.claims[0].confidence = 'medium';
+  f.status.impact_confidence = 'medium';
+  Y.write(yaml, f);
+  assert.ok(has(lintFinding(dir), 'structure', 'Generated Proof is stale'));
+  assert.equal(syncFinding(dir), true);
+  noProblems(lintFinding(dir));
+  assert.equal(syncFinding(dir), false);
+  const updated = fs.readFileSync(file, 'utf8');
+  assert.ok(updated.endsWith(note) && !/(?<!\r)\n/.test(updated));
+  const manual = updated.replace('confidence: medium', 'confidence: high');
+  fs.writeFileSync(file, manual);
+  assert.throws(() => syncFinding(dir), /manually edited/);
+  assert.equal(fs.readFileSync(file, 'utf8'), manual);
+});
+
+test('installed CLI creates a runnable example through a symlink without overwriting work', () => {
+  const link = path.join(TMP, 'installed skill');
+  fs.symlinkSync(path.resolve(path.dirname(SELF), '..'), link, process.platform === 'win32' ? 'junction' : 'dir');
+  const dir = path.join(TMP, 'case with spaces');
+  const cli = (...args) => execFileSync(process.execPath, [path.join(link, 'scripts', 'finding.mjs'), ...args], {
+    cwd: TMP, encoding: 'utf8', stdio: 'pipe',
+  });
+  try {
+    cli('example', dir);
+    const status = JSON.parse(cli('status', dir, '--json'));
+    assert.equal(status.checks_reach, 'lint_clean');
+    assert.equal(status.handoff_ready, false);
+    assert.deepEqual(status.problems, []);
+    assert.throws(() => cli('init', dir, 'BB-0002'), /already exists/);
+    assert.equal(Y.read(path.join(dir, 'finding.yaml')).id, 'BB-0042');
+    const draft = path.join(TMP, 'BB-0300');
+    cli('init', draft);
+    assert.equal(Y.read(path.join(draft, 'finding.yaml')).id, 'BB-0300');
+    assert.equal(resume(draft).stale, false);
+    assert.equal(lintFinding(draft).computed, 'draft');
+  } finally { fs.unlinkSync(link); }
+});
+
+test('an unfilled template and empty sections never produce lint_clean', () => {
+  const dir = mkFinding();
+  const report = path.join(dir, 'REPORT.md');
+  fs.writeFileSync(report, fs.readFileSync(new URL('../templates/REPORT.md', import.meta.url), 'utf8')
+    .replace(/status-snapshot: .*? -->/, `status-snapshot: ${snapshotOf(baseFinding().status)} -->`));
+  assert.equal(lintFinding(dir).flags.structure_pass, false);
+  assert.throws(() => freeze(dir), /unfilled|placeholder/);
+  writeReport(dir, baseFinding());
+  fs.writeFileSync(report, fs.readFileSync(report, 'utf8').replace('Text for Impact.', ' <!-- nothing -->'));
+  assert.equal(lintFinding(dir).flags.structure_pass, false);
+});
+
+test('canonical case is required even on a case-insensitive filesystem', () => {
+  const dir = mkFinding();
+  fs.renameSync(path.join(dir, 'REPORT.md'), path.join(dir, 'case.tmp'));
+  fs.renameSync(path.join(dir, 'case.tmp'), path.join(dir, 'report.md'));
+  assert.ok(has(lintFinding(dir), 'structure', 'exact capitalization'));
+});
+
+test('claim ranges, classification, limits, review and provenance constrain evidence completeness', () => {
+  for (const change of [
+    (c) => { c.evidence[0].lines = '6-9'; },
+    (c) => { c.evidence[0].lines = '2-1'; },
+    (c) => { c.classification = 'unverified'; },
+    (c) => { c.classification = 'contradicted'; },
+    (c) => { c.classification = 'inferred'; },
+    (c) => { c.environment = 'production'; },
+    (c) => { c.review_status = 'approved'; },
+  ]) {
+    const dir = mkFinding((f) => change(f.claims[0]));
+    assert.equal(lintFinding(dir).flags.evidence_complete, false);
+  }
+});
+
+test('a manifest cannot relabel local evidence, use a duplicate entry, or break lint on malformed YAML', () => {
+  const dir = mkFinding();
+  const mf = path.join(dir, 'evidence', 'MANIFEST.yaml');
+  const m = Y.read(mf);
+  m.entries[0].environment = 'production';
+  Y.write(mf, m);
+  assert.equal(lintFinding(dir).flags.evidence_complete, false);
+  m.entries.push(m.entries[0]);
+  Y.write(mf, m);
+  assert.equal(verifyEvidence(dir).ok, false);
+  fs.writeFileSync(mf, 'schema: 1\nschema: 2\n');
+  assert.equal(lintFinding(dir).flags.evidence_complete, false);
+});
+
+test('checkpoints retain blockers and completed work and flag intervening edits', () => {
+  const dir = mkFinding();
+  checkpoint(dir, 'start', { mode: 'TRIAGE', done: 'Scope read' });
+  checkpoint(dir, 'blocker', { blocker: 'Report incomplete', next: 'Finish report' });
+  checkpoint(dir, 'interrupt');
+  assert.deepEqual(resume(dir).completed, ['Scope read']);
+  assert.deepEqual(resume(dir).blockers, ['Report incomplete']);
+  fs.appendFileSync(path.join(dir, 'REPORT.md'), 'Edited');
+  assert.equal(resume(dir).stale, true);
+  checkpoint(dir, 'state', { resolve: 'Report incomplete' });
+  assert.equal(resume(dir).stale, false);
+  assert.deepEqual(resume(dir).blockers, []);
+});
+
+test('schema 2 migration preserves originals, resets approvals and never invents a citation', () => {
+  const dir = mkFinding((f) => { f.schema = 2; f.claims[0].evidence = ['evidence/req-001.txt']; f.status.submission = 'sent'; });
+  const dest = path.join(TMP, 'migrated');
+  const f = migrate(dir, dest);
+  assert.equal(Y.read(path.join(dir, 'finding.yaml')).status.submission, 'sent');
+  assert.equal(f.status.submission, 'unsubmitted');
+  assert.equal(f.claims[0].classification, 'unverified');
+  assert.equal(f.claims[0].evidence[0].lines, null);
+  assert.equal(verifyEvidence(dest).ok, true);
+  assert.equal(lintFinding(dest).computed, 'draft');
+  assert.throws(() => migrate(dir, dest), /EEXIST/);
 });
 
 test('the send checker contains no network or mail code', () => {
@@ -321,7 +606,7 @@ test('one root cause reported in two findings is flagged; killed duplicates are 
   const c = path.join(root, 'c');
   for (const d of [a, b, c]) fs.mkdirSync(d, { recursive: true });
   Y.write(path.join(a, 'finding.yaml'), { id: 'BB-1', root_cause_id: 'RC-X', status: { research: 'local_reproduced', submission: 'unsubmitted' } });
-  Y.write(path.join(b, 'finding.yaml'), { id: 'BB-2', root_cause_id: 'RC-X', status: { research: 'local_reproduced', submission: 'unsubmitted' } });
+  Y.write(path.join(b, 'finding.yaml'), { id: 'BB-2', root_cause_id: ' rc-x ', status: { research: 'local_reproduced', submission: 'unsubmitted' } });
   assert.equal(findRootDuplicates(root).length, 1);
   Y.write(path.join(b, 'finding.yaml'), { id: 'BB-2', root_cause_id: 'RC-X', status: { research: 'killed', submission: 'unsubmitted' } });
   assert.equal(findRootDuplicates(root).length, 0);
@@ -331,7 +616,7 @@ test('one root cause reported in two findings is flagged; killed duplicates are 
 let failed = 0;
 for (const t of tests) {
   try {
-    t.fn();
+    await t.fn();
     console.log(`ok    ${t.name}`);
   } catch (err) {
     failed++;

@@ -59,7 +59,9 @@ export function validateCvss(cvss) {
     return { ok: problems.length === 0, version, computed, problems };
   }
   // v4.0
-  if (typeof cvss.score !== 'number') problems.push('cvss.score is missing for v4.0');
+  if (!Number.isFinite(cvss.score) || cvss.score < 0 || cvss.score > 10 || !Number.isInteger(cvss.score * 10)) {
+    problems.push('cvss.score for v4.0 must be a number from 0 to 10 with at most one decimal place');
+  }
   if (cvss.score_source !== 'first-calculator') {
     problems.push('v4.0 score must come from the FIRST calculator and be recorded with score_source: first-calculator');
   }

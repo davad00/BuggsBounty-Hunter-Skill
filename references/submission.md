@@ -1,93 +1,76 @@
-# Submission: prepare, approve, send, record
+# Local package and independent review
 
-Preparing a package and sending it are different operations. Preparing is the default. Sending needs a human's explicit approval for one named report, recipient and attachment set. Nothing in this skill sends mail, opens a ticket or posts to a vendor portal. The script `scripts/check-submission.mjs` has no network or mail code, and a test enforces that.
+Node 22+; no service or installation required. Preparation is the default. The commands below neither contact a recipient nor transmit files. The human reviewer and the person authorizing delivery have different decisions to make.
 
-## 1. Prepare (default)
+## 1. Check and freeze
 
-```bash
-node scripts/lint-finding.mjs <finding-dir>                 # structure, CVSS, redaction, evidence, state
-node scripts/check-submission.mjs <finding-dir> --freeze     # copies REPORT.md, evidence/, harness/ into submission/ and hashes them
-node scripts/check-submission.mjs <finding-dir>              # package check: hashes, allowed files, secrets, other finding IDs
+Finish the [schema 3 finding](finding-layout.md). Confirm scope, unresolved limits, record privacy, duplicate causes and recipient instructions. Review all files to be included, including evidence source descriptions. Close outstanding blockers.
+
+```text
+node scripts/finding.mjs status <dir> --json
+node scripts/check-submission.mjs <dir> --freeze
+node scripts/check-submission.mjs <dir>
 ```
 
-`--freeze` copies only `REPORT.md`, `evidence/` and `harness/`. `internal/` is never copied. Freezing requires `REPORT.md` to be final, because every later edit breaks the package. Run `--freeze` after the last change to the report.
+Freeze requires checks reaching `lint_clean`, no recorded blockers, and a draft compatible with the review desk. It stages and validates `REPORT.md`, `evidence/` and optional `harness/`, then creates `submission/content/` and a private `submission/MANIFEST.yaml`. It refuses an existing submission directory. Update `status.report` to `package_verified` after success. Keep the report unchanged.
 
-The package check fails when:
+`package_sha256` covers sorted relative paths and file hashes plus the stable finding metadata, including claims, scope and technical state. Report/submission states, disposition, explanation verification and per-claim review outcomes are lifecycle records. The checker compares the original and frozen file sets and rejects missing or unlisted files, links, unexpected content, privacy hits and references to other findings. Use a [fresh revision](finding-layout.md#migrate-or-create-a-revision) if content changes.
 
-- a file was changed after freezing, or a file was added that the manifest does not list;
-- `REPORT.md` differs from the frozen copy;
-- a file in the package is outside `REPORT.md`, `evidence/`, `harness/`;
-- a secret, session material, or an unallowed email appears in the package;
-- the package names another finding ID (for example `BB-0002`) in a report or evidence file.
+## 2. Fix the destination and prepare the independent review
 
-## 2. Pre-send checks (before a human decides)
-
-Done by the human or the agent, read-only:
-
-- [ ] Scope and program rules still allow this report.
-- [ ] Current reachability was rechecked, and the report says when.
-- [ ] Duplicate check: disclosed reports and the vendor's public advisories were searched. `check-roots.mjs` shows no second open finding for this root cause.
-- [ ] The package is the one frozen last, and its hash is recorded.
-- [ ] Recipient and subject are confirmed by the human.
-- [ ] Redaction and unrelated-content scan pass (`check-submission.mjs`).
-- [ ] Vendor instructions are respected, for example "do not send more emails" or "use the form only".
-
-## 3. Approve (human only)
-
-The human, or the agent after the human's explicit instruction naming this report, writes `submission/APPROVAL.yaml`:
+Fill in `<dir>/internal/delivery.yaml` (copy `templates/delivery.yaml` if missing):
 
 ```yaml
-report_id: BB-0001
-report_sha256: "<hash from submission/MANIFEST.yaml>"
-recipient: "security@vendor.example"
-subject: "BB-0001 Invoice IDOR"
-approved_by: "name"
-approved_at: "2026-12-12T12:00:00Z"
+author: "Case author"
+recipient_label: "Example quality team"
+recipient: "quality@example.invalid"
+subject: "BB-0001 Local export discrepancy"
 ```
 
-An approval applies to one package hash. If the report changes, the approval must be reissued for the new package.
+Obtain the reviewer's public card separately and confirm the full fingerprint. The reviewer can create it in `BuggsBounty-Review-v2/reviewer.html`. Only the reviewer handles the encrypted private key and passphrase. Keep output paths outside the finding and choose new filenames.
 
-`--send-check` verifies the approval against the package:
-
-```bash
-node scripts/check-submission.mjs <finding-dir> --send-check
+```text
+node scripts/check-submission.mjs <dir> --approval-digest
+node scripts/review.mjs prepare <dir> trusted-public.json packet.json
+node scripts/review.mjs workspace <dir> trusted-public.json workspace.json
 ```
 
-It fails when the approval is missing, names another report, carries another hash, or when `submission/SEND.lock` already exists.
+`prepare` produces a `bb.packet/2` for the existing reviewer. `workspace` is optional: open its `bb.workspace/2` in `BuggsBounty-Review-v2/index.html`, or use the [desk CLI](../BuggsBounty-Review-v2/buggsbounty-review/references/commands.md). Both use the same record and canonical packet digest. Each frozen folder maps to one revision-1 workspace, keyed by its package and packet digests. Edit the source finding for revisions; desk edits require a new review and will not verify against the source.
 
-## 4. Send (outside this skill)
+The packet includes the full report, cited text exhibits, classification and confidence, exact passages, scope, limits, public reviewer card and both digests. The reviewer votes on each citation, the evidence manifest, every supplemental text attachment and the complete report. Uncited evidence blocks freezing. Check the full exhibits, not only their excerpts. `approval_sha256` binds the package, author, recipient label, exact recipient and subject. The label is visible; confirm the exact destination, subject and digests independently before signing.
 
-The human or the harness sends the approved package through the channel the vendor uses. This skill does not send.
+Desk limits: numeric `BB-` IDs of 4–6 digits, local/staging/production, 12 votes total (up to 10 citations with no supplemental attachments), 65,536 characters per exhibit including the report, substantial quotes up to 1,500 characters. Include a substantive single line in Summary. See [format](../BuggsBounty-Review-v2/buggsbounty-review/references/format.md). If incompatible, stop at local draft review. Do not relabel an environment or omit material evidence to fit.
 
-## 5. Record the send (one-send lock)
+## 3. Verify the decision and explanation
 
-Only after the message went out:
+The independent reviewer opens the packet in `reviewer.html`, checks the supplied records and returns an ECDSA-signed decision. Import it with the **same independently trusted card**:
 
-```bash
-node scripts/check-submission.mjs <finding-dir> --record-sent <message-id>
+```text
+node scripts/review.mjs apply <dir> trusted-public.json decision.json
+node scripts/review.mjs verify <dir> trusted-public.json
 ```
 
-This writes `submission/SEND.lock` with the message ID, the time, the recipient, the subject and the report hash. It refuses to write when the send check fails, and it refuses when a lock already exists. Then update `status.submission: sent` in `finding.yaml` and refresh the status snapshot in `REPORT.md`.
+Import stores the signed reasons under `internal/reviews/<packet-digest>.json` and updates claim review statuses. A return exits 1; read the reasons and use a new revision. A private note or second opinion cannot replace a signature. A changed route requires a fresh packet and approval.
 
-## Vendor replies and dispositions
+The same reviewer separately verifies the [explanation](explanation-gate.md), recording `explanation.status: human_verified`, `verified_by` equal to the card name, `verified_at` in UTC, and `package_sha256` from the manifest. Set `status.report: human_verified` only once the verification is complete. Lint checks the recorded fields. `review.mjs verify` and `--send-check` verify the cryptographic decision; the signature authenticates the reviewed packet, not the truth of the observations or the human's identity.
 
-Record each reply as one disposition, with a next action and a follow-up date:
+## 4. Explicit human delivery approval
 
-| Disposition | Meaning | Typical next action |
-|---|---|---|
-| `needs_info` | The vendor wants more proof | Send the requested evidence, if approved |
-| `duplicate` | Known issue | Link the original and close this finding |
-| `accepted` | Vendor accepts the issue | Wait for the fix and the award decision |
-| `informative` | Not a security issue for them | Decide whether to contest with evidence or close |
-| `wont_fix` | Accepted, not fixing | Decide on disclosure within the policy |
-| `fixed` | Fix released | Retest with `references/fix-verification-and-patching.md` |
-| `awarded` | Bounty or credit given | Record the amount in `internal/` |
+Only after the human approves the named report, attachments, destination and subject, complete `submission/APPROVAL.yaml` from `templates/approval.yaml`. Use `report_id`, both digests from `--approval-digest`, exact `recipient` and `subject`, `approved_by` and `approved_at` (UTC ISO time after review and explanation verification). Set `status.submission: approved` and checkpoint. Never auto-generate approval from a lint result.
 
-Respect instructions in the reply. If the vendor says "do not send more emails", no further message is sent until the vendor reopens the thread. Record that instruction as the next action.
+```text
+node scripts/session.mjs checkpoint <dir> state --mode PACKAGE --next "Confirm handoff with the human"
+node scripts/check-submission.mjs <dir> --send-check trusted-public.json
+```
 
-## Rules
+The check revalidates lint, approval, attachment set, complete signed decision against the trusted card, recorded verification and absence of `SEND.lock`. A missing prerequisite is a blocker. Only `submission/content/` is the shareable file set. Delivery happens outside this skill.
 
-- Prepare and send are separate commands, and the default is prepare.
-- Approval is for one hash and one recipient. A new recipient needs a new approval.
-- A package with `internal/` content, an unrelated finding, or a secret never leaves the machine.
-- A duplicate root cause is not submitted twice. Add the variant to the existing finding.
+## 5. Record external delivery and follow-up
+
+Only after an actual external delivery:
+
+```text
+node scripts/check-submission.mjs <dir> --record-sent <message-id> trusted-public.json
+```
+
+The checker revalidates, creates `submission/SEND.lock` exclusively and updates `finding.yaml` to `sent`. Never refresh `REPORT.md` after freezing. If interrupted after lock creation, reconcile status with the existing lock; never repeat delivery. Record later status, vendor disposition, next action and follow-up date in `finding.yaml` and checkpoint the change. A reply, request for more information or new recipient does not authorize another delivery.

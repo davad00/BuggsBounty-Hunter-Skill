@@ -1,0 +1,4 @@
+interface:
+  display_name: "BuggsBounty Evidence Review"
+  short_description: "Review claims, check reports and verify signed decisions"
+  default_prompt: "Use $buggsbounty-hunter-skill to review my supplied redacted records. Cite the exact evidence for each conclusion and tell me what remains unverified."

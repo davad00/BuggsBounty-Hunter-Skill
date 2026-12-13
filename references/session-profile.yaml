@@ -7,15 +7,15 @@
 
 tooling:
   python: uv                 # uv for any Python tool
-  node: bun                  # bun for JavaScript tools; the helper scripts also run under Node 18+
+  node: node                 # Node 22+ for schema 3 and signed review
   containers: never          # no Docker, Podman or similar
   system_package_install: ask
 
 autonomy:
   local_tests: act                       # run local tests and labs without asking
-  production_reads: ask_once_per_scope   # read-only requests to in-scope production
-  production_state_changes: ask          # writes, account changes, anything that changes production state
-  vendor_contact: explicit_report_approval
+  production_reads: never                # review supplied records locally
+  production_state_changes: never
+  vendor_contact: outside_skill
 
 interaction:
   verbosity: terse

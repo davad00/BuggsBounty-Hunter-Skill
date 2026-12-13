@@ -1,0 +1,5 @@
+Fictional reconciliation record 12 / local build 3.2
+Input: 8 synthetic activity entries.
+Export: 7 activity entries.
+Control: the screen view lists all 8 entries.
+Internal processing logs: not supplied.

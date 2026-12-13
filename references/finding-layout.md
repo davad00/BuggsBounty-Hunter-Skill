@@ -1,69 +1,101 @@
-# Finding layout
+# Local finding folders · schema 3
 
-One finding is one directory and one source of truth. Duplicate drafts, stale statuses and evidence spread across folders are the failures this layout prevents.
+Use Node 22+. Paths in commands are relative to the installed skill. Pass the user's private working folder as `<dir>`. Use one new folder per active root cause, fill the project and scope first and keep the uppercase `REPORT.md` name. Adapt an external format only as a separate export.
 
 ```text
-<finding-id>/                  e.g. BB-0001/
-  finding.yaml                 status, claims, versions, CVSS, unknowns, explanation. Source of truth.
-  REPORT.md                    vendor-facing report. Its status-snapshot must match finding.yaml.
-  evidence/                    raw requests, responses, logs, transcripts
-    MANIFEST.yaml              every evidence file: path, sha256, command, environment, data type, result class, time
-  harness/                     reproducible scripts and tests that generate the evidence
-  internal/                    estimates, prior art, triage notes, the explanation gate answers, the environment ledger
-    environment-ledger.yaml
-    explanation.md
-  submission/                  frozen vendor package, created by check-submission.mjs --freeze
-    REPORT.md
-    evidence/ harness/         copies of the frozen folders
-    MANIFEST.yaml              package hashes and the report hash
-    APPROVAL.yaml              written by a human, per package hash (optional until approval)
-    SEND.lock                  written after the send, one per package
+node scripts/finding.mjs init <new-dir> BB-0001
+node scripts/finding.mjs example <different-new-dir>
 ```
 
-Templates: `templates/finding.yaml` and `templates/REPORT.md`.
+`init` creates the report, finding, evidence directory, delivery template and first checkpoint. Use 4–6 digits and omit the ID if the folder already uses that name. `example` is optional and creates a self-contained fictional case. Both require a new directory under an existing parent.
 
-## Root causes and variants
+```text
+BB-0001/
+  finding.yaml                   private source of truth
+  REPORT.md                      report with technical snapshot
+  evidence/                      redacted UTF-8 text
+    MANIFEST.yaml                source descriptions, environment, hashes and times
+  harness/                       optional redacted text attachments
+  internal/                      private
+    session.yaml                 progress, blockers and next step
+    delivery.yaml                author, recipient label, exact recipient and subject
+    explanation.md               reviewer notes on the explanation
+    environment-ledger.yaml      optional environment record
+    reviews/<packet-digest>.json signed decisions
+  submission/
+    content/                     frozen REPORT.md, evidence/ and optional harness/
+    MANIFEST.yaml                package identity and file hashes
+    APPROVAL.yaml                human approval record
+    SEND.lock                    one external delivery record
+```
 
-One root cause gets one finding. Its variants are added to that finding as claims, each with its own evidence, and listed in REPORT.md under "Variants Checked". Do not open a second finding for a variant. Set the same `root_cause_id` on every finding that shares a root cause, and run `scripts/check-roots.mjs <findings-root>` to find duplicates.
+Only `submission/content/` is the vendor-facing file set. `internal/`, workspaces, private approvals and the parent `submission/` directory are not exports. Do not put confidential data or unrelated notes into the report, exhibits, file names or source descriptions.
 
-## Claims and evidence
+## Register a supplied exhibit
 
-Every claim names the evidence files that support it:
+Place a redacted text file under `evidence/`. The `--command` value records its provenance as text; the helper never executes it. The evidence manifest is included in the frozen package. Use a description safe to share.
+
+```text
+node scripts/evidence.mjs add <dir> evidence/counts.txt --command "Supplied reconciliation record 12" --environment local --data synthetic --result-class pass
+node scripts/evidence.mjs verify <dir>
+```
+
+Environments: `local`, `staging`, `production`, `synthetic`, `fixture`. Data: `synthetic` or redacted `real`. Results: `pass`, `product_fail` (observed unexpected behavior) or `env_fail` (setup failed; unusable as proof). Preserve the original environment. Use a separate finding for a different environment if necessary.
+
+## Claims
+
+For an exhibit whose second line reads `Expected entries 8. Exported entries 7.`:
 
 ```yaml
 claims:
   - id: C1
-    text: "A user of tenant A reads invoice 2 of tenant B."
-    evidence: [evidence/req-001.txt, evidence/req-002.txt]
+    text: "This export contains seven entries instead of the expected eight."
+    classification: observed
+    environment: local
+    confidence: medium
+    limitations:
+      - "Only this single export was supplied."
+    review_status: pending
+    evidence:
+      - path: evidence/counts.txt
+        lines: "2"
 ```
 
-Each evidence file records its command, environment and data type. Use `scripts/evidence.mjs` so the hash and metadata are written for you:
+Use unique IDs, a classification (`observed`, `inferred`, `unverified`, `contradicted`), a matching environment, confidence (`low`, `medium`, `high`), a limitations list and `review_status: pending`. The decision importer sets `supported` or `returned`. Every inference must state a limit. Use exact 1-based inclusive lines such as `"2"` or `"3-5"`. A citation is not a content judgment. A reviewer must compare statement and passage.
 
-```bash
-node scripts/evidence.mjs add <finding-dir> evidence/req-001.txt \
-  --command "curl -s http://127.0.0.1:3102/api/Invoices/2" \
-  --environment local --data synthetic --result-class pass
-node scripts/evidence.mjs verify <finding-dir>
+At least one observation is required for evidence completeness. Keep unresolved items in the draft until recorded in `unknowns` and `Not Verified`; never erase contradictory evidence. Each recorded evidence file must support a citation before freezing. Keep unrelated working material private. Fill all report sections, including the same CVSS vector as in the YAML. Updating report or delivery state does not require editing the technical snapshot.
+
+## Sync and inspect
+
+```text
+node scripts/finding.mjs sync <dir>
+node scripts/finding.mjs status <dir> --json
+node scripts/check-roots.mjs <active-project-root>
 ```
 
-- `--environment`: `production`, `staging`, `local`, `synthetic`, `fixture`.
-- `--data`: `synthetic` for your own accounts and fixtures, `real` for data from a real user or a real account you do not own. Real data stays redacted.
-- `--result-class`: `pass`, `product_fail` (the behavior under test failed), `env_fail` (the setup failed; not proof).
+`sync` copies the current technical snapshot and claim summaries, exact line references, evidence hashes and limits into `REPORT.md`. It does not copy full exhibit contents. It needs one `<!-- bb-proof -->` marker on its own line under Proof, or the previous generated block. Leave hand-written notes outside the marked area. A checksum prevents overwriting manual edits. For a manual report, omit the marker and explicitly cite every `evidence/file.txt:2-4` range under Proof. `sync` is optional for manual reports.
 
-## Lint and checks
+`status` is read-only. It shows the declared status, computed checks, blockers, signature result and next action. Add `--card trusted-public.json` for a frozen finding to verify the independent signature and handoff checks. Without the trusted card, `handoff_ready` is always false. Exit 0 means no blocking error detected for this stage, not permission to deliver. Exit 1 indicates problems or a returned decision; 2 means command failure. For just the mechanical flags use `node scripts/lint-finding.mjs <dir> --json`. For a clean draft advance `status.report` to `lint_clean` before packaging. Check [submission](submission.md) for the remaining steps.
 
-```bash
-node scripts/lint-finding.mjs <finding-dir>         # all flags and problems
-node scripts/lint-finding.mjs <finding-dir> --json  # machine-readable
-node scripts/scan-secrets.mjs <finding-dir>         # redaction scan on its own
+## Checkpoints
+
+```text
+node scripts/session.mjs checkpoint <dir> start --mode REPORT --next "Complete the summary"
+node scripts/session.mjs checkpoint <dir> claim --done "C1 checked"
+node scripts/session.mjs checkpoint <dir> blocker --blocker "Missing record" --next "Request the missing record"
+node scripts/session.mjs checkpoint <dir> state --resolve "Missing record" --next "Read the new exhibit"
+node scripts/session.mjs checkpoint <dir> interrupt
+node scripts/session.mjs resume <dir>
 ```
 
-The lint reports `structure_pass`, `cvss_pass`, `redaction_pass`, `evidence_complete`, `status_snapshot_pass`, `package_verified` and `human_verified` as separate flags. A structure pass does not show that the vulnerability is real.
+Write a checkpoint after editing the source files, including manual changes to claims, classification, review or status. The latest checkpoint retains completed items, open blockers and the next action. Automatic events: `evidence`, `freeze`, `review`, `sent`. `resume` returns 1 when the finding, report or control records changed since the checkpoint. Reconcile with the source, verify evidence hashes separately, then checkpoint again. No background timer or autosave of unsaved editor buffers is assumed.
 
-## Frozen package
+## Migrate or create a revision
 
-The vendor sees only `submission/`. Build it with `check-submission.mjs --freeze`. The procedure is in `references/submission.md`.
+```text
+node scripts/migrate-finding.mjs <original-dir> <new-draft-dir>
+```
 
-## Format
+The destination must not exist. A schema 2 source becomes a schema 3 draft with `revision: 1`, unverified claims, null line numbers and pending review. Replace the nulls only after checking each exhibit. A schema 3 source keeps its citations and increments the revision bound to the package digest, so an old signature cannot approve an identical new draft. The utility verifies and copies recorded evidence, the report and any environment ledger. It leaves the prior package, approval, private notes, old decisions and optional harness files in the original directory. Reassess attachments and maintain the original separately from the active-project root. Never migrate a sent folder to repeat a delivery.
 
-`finding.yaml` uses a restricted YAML subset that `scripts/lib/yaml-lite.mjs` reads without dependencies: maps, lists, scalars, and flow lists of plain scalars. Anchors, multi-line strings and tags are not supported. Keep it plain.
+`finding.yaml` uses the restricted YAML subset in `scripts/lib/yaml-lite.mjs` (maps, lists and plain or quoted scalars). Use block lists for citations. No anchors, tags or multiline blocks.

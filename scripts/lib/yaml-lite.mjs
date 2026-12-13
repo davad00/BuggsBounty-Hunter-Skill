@@ -64,6 +64,7 @@ export function parse(text) {
       const m = lines[pos].text.match(/^("(?:[^"\\]|\\.)*"|'[^']*'|[^:\s][^:]*?)\s*:(?:\s+(.*))?$/);
       if (!m) fail(`expected "key: value", got "${lines[pos].text}"`);
       const key = unquote(m[1].trim());
+      if (key === '__proto__') fail('reserved key');
       if (Object.prototype.hasOwnProperty.call(out, key)) fail(`duplicate key "${key}"`);
       pos++;
       const rest = m[2];
@@ -102,6 +103,7 @@ export function parse(text) {
 function quote(s) {
   const needs =
     s === '' ||
+    /[\x00-\x1f]/.test(s) ||
     /^\s|\s$/.test(s) ||
     /[:#\[\]{},&*!|>'"%@`]/.test(s) ||
     /^-|^\?/.test(s) ||

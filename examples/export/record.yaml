@@ -1,0 +1,65 @@
+schema: 3
+revision: 1
+id: BB-0042
+root_cause_id: RC-EXPORT-COUNT
+title: "Local activity export contains seven of eight entries"
+program:
+  name: "Fictional review workshop"
+  scope_ref: "Reconciliation record 12 only"
+target:
+  environment: local
+  name: "Activity export"
+  live_target: null
+versions:
+  app: "3.2"
+status:
+  research: local_reproduced
+  evidence_level: local_integration
+  report: lint_clean
+  submission: unsubmitted
+  impact_confidence: low
+vendor_disposition:
+  value: none
+  next_action: null
+  follow_up: null
+flags:
+  production_reachable: unknown
+  provider_behavior_verified: false
+  real_user_impact_verified: false
+cvss:
+  version: "3.1"
+  vector: "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:N"
+  score: 0
+  score_source: null
+claims:
+  - id: C1
+    text: "The local export count was one lower than both the input and screen counts."
+    classification: observed
+    environment: local
+    confidence: high
+    limitations:
+      - "Only one synthetic sample was supplied."
+    review_status: pending
+    evidence:
+      - path: evidence/counts.txt
+        lines: "2-4"
+  - id: C2
+    text: "The discrepancy may be specific to the export path."
+    classification: inferred
+    environment: local
+    confidence: low
+    limitations:
+      - "Without processing logs the failing step cannot be identified."
+    review_status: pending
+    evidence:
+      - path: evidence/counts.txt
+        lines: "3-5"
+unknowns:
+  - "Exact cause, frequency and behavior outside this sample are unknown."
+explanation:
+  status: pending
+  verified_by: null
+  verified_at: null
+  package_sha256: null
+redaction:
+  allow: []

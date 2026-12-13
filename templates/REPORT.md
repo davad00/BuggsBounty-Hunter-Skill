@@ -1,7 +1,7 @@
 # <Root cause> in <component> lets <attacker> <concrete effect>
 
-<!-- status-snapshot: research=lead; evidence_level=source; report=draft; submission=unsubmitted; impact_confidence=low -->
-<!-- Keep this line equal to the status block in finding.yaml. lint-finding.mjs reports a stale report when they differ. -->
+<!-- status-snapshot: research=lead; evidence_level=source; impact_confidence=low -->
+<!-- Only these three observations belong here. Review and delivery status stay private. -->
 
 ## Summary
 Two or three sentences: what is wrong, where, and what an attacker gains.
@@ -26,7 +26,7 @@ Mechanism in 3 to 6 sentences, in your own words.
 CVSS vector (matches cvss in finding.yaml) and one line per metric.
 
 ## Proof
-Evidence files, by path in evidence/MANIFEST.yaml, with what each shows.
+<!-- bb-proof -->
 
 ## Variants Checked
 Siblings of the root cause that were tested, with results. Include "not tested" items.

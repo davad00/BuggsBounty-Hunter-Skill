@@ -1,0 +1,29 @@
+name: Offline review
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node tests/regressions.mjs
+      - run: node --test tests/benchmark.test.mjs BuggsBounty-Review-v2/tests/review.test.cjs
+      - run: node BuggsBounty-Review-v2/benchmark/run.cjs
+      - name: Verify the standalone archive
+        shell: pwsh
+        run: |
+          ./scripts/build-skill.ps1
+          Expand-Archive dist/buggsbounty-hunter-skill.zip -DestinationPath dist/unpacked
+          node dist/unpacked/buggsbounty-hunter-skill/scripts/finding.mjs example dist/sample
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node dist/unpacked/buggsbounty-hunter-skill/scripts/finding.mjs status dist/sample

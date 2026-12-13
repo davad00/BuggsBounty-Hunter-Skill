@@ -1,6 +1,6 @@
 # Report template
 
-Copy this structure. `scripts/proof-gate.mjs` checks for these headings, so keep the names.
+This page describes the legacy standalone `scripts/proof-gate.mjs` format. For schema 3 use [templates/REPORT.md](../templates/REPORT.md) and [finding layout](finding-layout.md); the technical snapshot is required.
 
 ````markdown
 # <Vulnerability class> in <component> allows <attacker> to <concrete effect>

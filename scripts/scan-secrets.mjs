@@ -15,15 +15,12 @@ export const PATTERNS = [
   ['google_api_key', /\bAIza[0-9A-Za-z_-]{35}\b/g],
   ['jwt', /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g],
   ['session_material', /^[ \t]*(?:cookie|set-cookie|authorization)[ \t]*:[ \t]*\S.*$/gim],
-  ['credential_assignment', /\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*["']?[^\s"',;}]{6,}/gi],
+  ['credential_assignment', /\b(?:password|passwd|secret|api[_-]?key|token)["']?\s*[:=]\s*["']?[^\s"',;}]{6,}/gi],
+  ['bearer', /\bBearer\s+\S{8,}/gi],
   ['email', /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g],
 ];
 
 const MAX_BYTES = 5 * 1024 * 1024;
-
-function isText(buf) {
-  return !buf.subarray(0, 8000).includes(0);
-}
 
 function mask(s) {
   return s.length <= 6 ? '***' : `${s.slice(0, 3)}***${s.slice(-2)}`;
@@ -36,7 +33,8 @@ export function scanText(text, allow = []) {
     let m;
     while ((m = re.exec(text)) !== null) {
       const value = m[0];
-      if (allow.some((a) => a && value.includes(a))) continue;
+      const assigned = kind === 'credential_assignment' ? value.replace(/^.*?[:=]\s*["']?/, '') : value;
+      if (allow.includes(value) || allow.includes(assigned)) continue;
       const line = text.slice(0, m.index).split('\n').length;
       hits.push({ kind, line, sample: mask(value.trim()) });
       if (m[0].length === 0) re.lastIndex++;
@@ -57,10 +55,23 @@ export function scanTree(root, { allow = [], skip = () => false } = {}) {
       continue;
     }
     const buf = fs.readFileSync(file);
-    if (!isText(buf)) continue;
-    for (const hit of scanText(buf.toString('utf8'), allow)) results.push({ file: rel, ...hit });
+    let text;
+    try {
+      if (buf.includes(0)) throw Error('binary');
+      text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch {
+      results.push({ file: rel, kind: 'unscanned_binary', line: 0, sample: 'expected UTF-8 text' });
+      continue;
+    }
+    for (const hit of scanText(text, allow)) results.push({ file: rel, ...hit });
   }
   return results;
+}
+
+// Only exact private control paths are excluded. Similarly named attachments still get scanned.
+export function scanFinding(dir, allow = []) {
+  return scanTree(dir, { allow, skip: (rel) => rel.startsWith('internal/') ||
+    ['submission/MANIFEST.yaml', 'submission/APPROVAL.yaml', 'submission/SEND.lock'].includes(rel) });
 }
 
 if (isMain(import.meta.url)) {
@@ -71,7 +82,8 @@ if (isMain(import.meta.url)) {
     process.exit(2);
   }
   const allow = args.flatMap((a, i) => (args[i - 1] === '--allow' ? [a] : []));
-  const hits = scanTree(path.resolve(dir), { allow });
+  const root = path.resolve(dir);
+  const hits = fs.existsSync(path.join(root, 'finding.yaml')) ? scanFinding(root, allow) : scanTree(root, { allow });
   for (const h of hits) console.log(`${h.kind}\t${h.file}:${h.line}\t${h.sample}`);
   console.log(hits.length ? `${hits.length} hit(s). Redact them or add a justified --allow.` : 'redaction_pass: no hits');
   process.exit(hits.length ? 1 : 0);

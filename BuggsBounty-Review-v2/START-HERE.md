@@ -4,6 +4,8 @@ Extract the whole ZIP and open **index.html** in a recent version of Chrome or E
 
 This is an independent implementation of the evidence review workflow inspired by [BuggsBounty-Hunter-Skill](https://github.com/davad00/BuggsBounty-Hunter-Skill/tree/deccb76c54d03827be0f5aa83bd31b37b776144a). It does not include upstream scanners, testing playbooks, datasets or vendor integrations. It uses its own v2 format. Existing v1 folders are not imported automatically.
 
+When using the **full repository**, the [schema 3 bridge](../references/submission.md) can project a frozen finding into this desk's workspace and packet formats. Import a signed decision back through the root `scripts/review.mjs` command. The standalone desk still works independently.
+
 ## Your first project
 
 1. Choose **New workspace**. Enter the project, author, recipient team, permitted components and evidence environments. Use a separate file for each project. You can pin a reviewer later.

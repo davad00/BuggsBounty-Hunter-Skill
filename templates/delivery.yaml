@@ -1,0 +1,5 @@
+# Copy into internal/delivery.yaml. Only the label is displayed as the reviewer packet destination.
+author: null
+recipient_label: null
+recipient: null
+subject: null

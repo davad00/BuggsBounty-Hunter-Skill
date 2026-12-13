@@ -5,7 +5,20 @@
 references/data/*
 !references/data/README.md
 
+# Private review work created inside the checkout by mistake.
+/BB-*/
+/findings/
+/bb-example/
+/.finding-*/
+/.freeze-*/
+/workspace.json
+/packet.json
+/decision.json
+/answers.json
+reviewer-*-private.json
+
 # scratch
+/dist/
 node_modules/
 full.json
 h1.csv

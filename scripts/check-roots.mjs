@@ -12,9 +12,10 @@ export function findRootDuplicates(root) {
     const f = Y.read(file);
     if (!f.root_cause_id) continue;
     if (f.status?.research === 'killed' || ['duplicate', 'invalid'].includes(f.status?.submission)) continue;
-    const list = groups.get(f.root_cause_id) ?? [];
+    const key = f.root_cause_id.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
+    const list = groups.get(key) ?? [];
     list.push({ id: f.id, dir: path.dirname(file) });
-    groups.set(f.root_cause_id, list);
+    groups.set(key, list);
   }
   return [...groups]
     .filter(([, list]) => list.length > 1)

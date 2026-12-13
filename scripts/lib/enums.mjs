@@ -16,6 +16,9 @@ export const ENUMS = {
   data: ['synthetic', 'real'],
   result_class: ['pass', 'product_fail', 'env_fail'],
   ledger_status: ['active', 'cleaned', 'residual'],
+  classification: ['observed', 'inferred', 'unverified', 'contradicted'],
+  review_status: ['pending', 'supported', 'returned'],
+  modes: ['REVIEW', 'TRIAGE', 'REPORT', 'VERIFY_FIX', 'PACKAGE'],
 };
 
 // Ordered ladders. A claimed state must not be higher than what the checks support.

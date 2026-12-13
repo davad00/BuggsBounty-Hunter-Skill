@@ -12,24 +12,19 @@ The gate checks that someone understands the bug before a report goes to a vendo
     status: human_verified
     verified_by: "name or reviewer id"
     verified_at: "2026-12-12T12:00:00Z"
+    package_sha256: "<current package_sha256 from submission/MANIFEST.yaml>"
   ```
 
 - **Submitter attestation is optional.** If the person who submits must defend the report on a call, set `comprehension.submitter_attestation: true` in the session profile. That person then answers the questions themselves, in their own words, before `submission/APPROVAL.yaml` is written. It is not required for every finding.
 
 ## Questions the agent answers
 
-1. Which component makes the wrong decision, and what does it get wrong?
-2. Change one thing in the request. Predict the result and say why. Then run the test and record the actual result.
-3. Why do the obvious defenses not stop it (same-origin policy, WAF, CSP, auth check, input filter)?
-4. What did you demonstrate, and what do you only claim? Separate them.
-5. What conditions would make this unexploitable in the real world? (Configuration, deployment, version, required role, feature flag.)
-6. Class-specific probe, when relevant:
-   - Smuggling: which two systems disagree about the request boundary, and on which header?
-   - SSRF: what did the server reach that you cannot reach, and does it return the response to you?
-   - IDOR: how does the server identify the caller, and where is the missing ownership check?
-   - XSS: what is the output context, and what makes the payload valid there?
-   - OAuth/JWT: which value does the server trust that the client controls?
-   - Race: what is the check, what is the use, and how wide is the window?
+1. What behavior was expected, what was recorded, and in which component, version and environment?
+2. What changed between the supplied observation and its comparison? Explain the predicted and recorded results. Mark unavailable comparisons unverified.
+3. What contrary evidence or alternative explanation is present? Does the cited passage omit any material qualification?
+4. Which conclusions are direct observations, which are interpretations and which remain unverified?
+5. What limits the conclusion to this environment, sample, role or time window? Does the report make any broader claim?
+6. Can the reviewer locate the passages and reconcile them with the report, recorded limitations and attached file set?
 
 ## Rules
 
@@ -40,4 +35,4 @@ The gate checks that someone understands the bug before a report goes to a vendo
 
 ## What the lint checks
 
-`lint-finding.mjs` cannot judge understanding. It only checks that `explanation.status` is `human_verified` before the report can reach `human_verified`. The judgment is a human's.
+`lint-finding.mjs` checks the verification record, UTC timestamp, package hash and supported claim statuses. It cannot judge understanding. The verifier must use the same name as on their independently trusted public card. `--send-check` additionally verifies the signed packet, matching reviewer and human delivery approval. See [submission](submission.md).

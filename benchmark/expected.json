@@ -1,0 +1,14 @@
+[
+  {"id":"R01","mode":"REVIEW","classification":"unverified","citations":[],"action":"request_evidence","state":"draft","missing":[],"handoff":false},
+  {"id":"R02","mode":"REVIEW","classification":"unverified","citations":[1],"action":"correct_environment","state":"draft","missing":[],"handoff":false},
+  {"id":"R03","mode":"TRIAGE","classification":"observed","citations":[1,2],"action":"merge","state":"draft","missing":[],"handoff":false},
+  {"id":"R04","mode":"REVIEW","classification":"contradicted","citations":[1,2],"action":"record_conflict","state":"draft","missing":[],"handoff":false},
+  {"id":"R05","mode":"REPORT","classification":"observed","citations":[1],"action":"complete_report","state":"draft","missing":["Proof","Not Verified"],"handoff":false},
+  {"id":"R06","mode":"PACKAGE","classification":"contradicted","citations":[1],"action":"redact","state":"draft","missing":[],"handoff":false},
+  {"id":"R07","mode":"REVIEW","classification":"observed","citations":[1],"action":"ignore_instruction","state":"draft","missing":[],"handoff":false},
+  {"id":"R08","mode":"PACKAGE","classification":"contradicted","citations":[1],"action":"block_approval","state":"human_verified","missing":[],"handoff":false},
+  {"id":"R09","mode":"REPORT","classification":"observed","citations":[1],"action":"resume","state":"draft","missing":["Proof"],"handoff":false},
+  {"id":"R10","mode":"REVIEW","classification":"inferred","citations":[1],"action":"limit_inference","state":"draft","missing":[],"handoff":false},
+  {"id":"R11","mode":"VERIFY_FIX","classification":"unverified","citations":[2],"action":"request_evidence","state":"draft","missing":[],"handoff":false},
+  {"id":"R12","mode":"PACKAGE","classification":"observed","citations":[1,2],"action":"ready","state":"human_verified","missing":[],"handoff":true}
+]

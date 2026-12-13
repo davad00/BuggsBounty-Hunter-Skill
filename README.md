@@ -1,27 +1,54 @@
 # BuggsBounty-Hunter-Skill
 
-An agent skill for authorized bug bounty and web, API and mobile security testing. It gives your AI coding agent a hunting workflow, per-vulnerability playbooks, a proof gate that rejects unverified findings, and a searchable library of disclosed reports.
+[Download the standalone skill](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest/download/buggsbounty-hunter-skill.zip) · [SHA-256](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest/download/SHA256SUMS.txt) · [Release notes](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest) · [CI results](https://github.com/davad00/BuggsBounty-Hunter-Skill/actions/workflows/review.yml)
+
+An agent skill for reviewing supplied bug bounty evidence, resolving duplicate or unsupported claims, preparing reports and checking independent sign-off. The **schema 3** workflow runs locally with Node 22+ and no package installation. It uses the existing [BuggsBounty Review desk](BuggsBounty-Review-v2/START-HERE.md) for signed decisions.
 
 It works with any agent that supports the `SKILL.md` format: Kiro, Claude Code, Codex and similar.
 
-> **Authorized testing only.** Use this on programs and assets you are permitted to test, and follow each program's scope, rate limits and safe-harbor rules. The skill is built to stop unverified or inflated reports, not to automate attacks.
+> Use authorized, redacted records. A reviewer signs with their own device. Delivery stays outside the skill.
 
 ## What you get
 
-- **A hunting workflow**: scope, threat model, recon, hypothesis, brocard triage, prior art, manual test, proof gate, false-positive gates, variant hunt, report, fix retest.
-- **13 core playbooks plus 3 more**: XSS, IDOR, SSRF, SQL/NoSQL injection, RCE, OAuth/JWT/SAML, CSRF/CORS, smuggling and cache, race conditions, API/GraphQL, cloud and secrets, mobile, XXE/traversal/prototype pollution, plus Firebase/BaaS, insecure defaults, and CI/GitHub Actions with AI agents.
-- **Proof gate**: reproduce by hand with a control, explain the mechanism, claim only demonstrated impact. `scripts/proof-gate.mjs` lints a report for missing sections, slop wording and unfilled placeholders.
-- **State machine, not a checklist**: research, evidence, report, submission and impact are separate fields. "Reproduced locally" and "live in production" never blur together. Lead order drops dead routes early, before expensive local proof.
-- **Explanation gate**: the agent answers the explanation questions with evidence. A human or independent reviewer verifies them. The gate blocks submission, not research.
-- **Mechanical checks**: CVSS v3.1 recomputed from the vector, secret and PII scanning, evidence hashing with command and environment records, package freezing, stale-status detection, and a send gate that never sends. Tests cover each failure mode: `bun tests/regressions.mjs`.
-- **Harness-neutral**: the core needs only filesystem, shell and HTTP capabilities (`references/capabilities.md`). Session preferences live in one plain YAML profile (`references/session-profile.yaml`).
-- **Trail of Bits practices**: threat model first, vulnerability triage brocards, false-positive gates, variant analysis, three-arm fix verification, differential review, MCP and agent attack surface, CVSS v4.0.
-- **Prior-art search** (built locally, see below): about 15,000 disclosed HackerOne reports, 4,000+ writeup links and 460+ tools.
-- **Vendored companion skills**: 19 Trail of Bits plugins and OpenAI's `security-threat-model`, unmodified, with licenses.
+- **Five modes:** `REVIEW`, `TRIAGE`, `REPORT`, `VERIFY_FIX` and `PACKAGE`. See [SKILL.md](SKILL.md).
+- **Claim-level citations:** exact line ranges, environment, confidence, limitations, classification and reviewer outcomes.
+- **Resumable work:** `internal/session.yaml` records completed steps, blockers, current state and next action.
+- **Checks:** CVSS, required sections and placeholders, redaction, recorded evidence hashes, state consistency and duplicate causes.
+- **Independent review:** the same `bb.workspace/2` and `bb.packet/2` formats as the offline desk. Every citation and the report receive a signed vote.
+- **Frozen content:** a complete file-set digest, a destination-bound approval digest and a private delivery record. Follow-up changes do not invalidate the report.
+- **Evaluation:** a [12-case blind benchmark](benchmark/README.md), automated checks and a second saved desk benchmark.
+
+## Try it offline
+
+From the skill folder, with Node 22+ and a new destination:
+
+```text
+node scripts/finding.mjs example ../bb-example
+node scripts/finding.mjs status ../bb-example
+```
+
+Open `../bb-example/REPORT.md` to see two claims drawn from the same five-line exhibit. One is observed and the other inferred. The example should reach `lint_clean` with `handoff_ready: false`. It has no reviewer or approval. See the [decision walkthrough](references/review-decisions.md).
+
+## Start with a finding
+
+1. Run `node scripts/finding.mjs init ../BB-0001` in the skill directory. For an existing schema 2 finding, use `node scripts/migrate-finding.mjs old-folder new-draft` instead. The original stays intact.
+2. Follow [finding layout and examples](references/finding-layout.md) to register redacted exhibits and cite individual passages. Complete `finding.yaml` and `REPORT.md`. Leave the `<!-- bb-proof -->` marker in place.
+3. Run `node scripts/finding.mjs sync ../BB-0001` to fill the citation block. Then run `node scripts/finding.mjs status ../BB-0001 --json` to see blockers and the next step. An untouched template is deliberately incomplete.
+4. Follow [package and review instructions](references/submission.md). Only `submission/content/` is shareable. Never hand over the entire workspace.
+
+**Compatibility:** signed review uses Node 22+ and a separate trusted public card. Older report-only approvals and decisions missing the attachment votes cannot authorize new packages. The desk still opens standalone. The optional prior-art data and vendored reference libraries are separate from this offline workflow.
 
 ## Install
 
-### Quick install (recommended): `skills` CLI
+### Standalone review skill (recommended)
+
+1. Get `buggsbounty-hunter-skill.zip` and `SHA256SUMS.txt` from the [latest release](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest). Choose the named asset for a single skill; GitHub's automatic source archives contain the entire repository.
+2. Compare `Get-FileHash .\buggsbounty-hunter-skill.zip -Algorithm SHA256` (PowerShell) or `shasum -a 256 -c SHA256SUMS.txt` (macOS/Linux) with the published checksum.
+3. Extract the `buggsbounty-hunter-skill/` folder into your agent's skills directory, then reload the agent. Keep the folder intact and try the [offline example](#try-it-offline).
+
+To build a compact copy from this checkout, run `./scripts/build-skill.ps1` in PowerShell. Extract `dist/buggsbounty-hunter-skill.zip` into your agent's skills directory. It contains a single discoverable skill, the offline desk, templates, an example and review helpers. The build packages only explicitly listed files and refuses to overwrite an existing ZIP. Use `-Destination <new-path.zip>` to choose a new output.
+
+### Install from the repository: `skills` CLI
 
 The [`skills` CLI](https://github.com/vercel-labs/skills) installs into Kiro, Claude Code, Codex, Cursor and dozens of other agents. It asks which agents to use. The CLI needs Node.js 22.20 or later (or Bun).
 
@@ -47,11 +74,11 @@ npx skills update                                                   # update lat
 npx skills remove buggsbounty-hunter-skill                          # uninstall
 ```
 
-The skill's name inside the CLI is `buggsbounty-hunter-skill`. Run `npx skills list` to see its install folder, then use that folder for the data setup step below.
+The skill's name inside the CLI is `buggsbounty-hunter-skill`. Run `npx skills list` to see its install folder. Keep the `BuggsBounty-Review-v2/` directory alongside `scripts/` for the shared review engine.
 
 ### Manual install with git
 
-You need `git` and Node 18+ (or Bun) for the helper scripts and data setup.
+You need `git` and Node 22+ for the review workflow.
 
 #### Kiro
 
@@ -86,7 +113,7 @@ git clone https://github.com/davad00/BuggsBounty-Hunter-Skill "$HOME\.kiro\skill
 
 Restart or reload your agent so it rediscovers skills. Then ask for it by task, for example:
 
-> Use the bug bounty skill. I am testing `app.example.com` under the Example program (scope: ... ). Help me threat-model it and test the invoice API for access control bugs.
+> Use the bug bounty skill to review my supplied local export records. Check each claim against its cited lines, flag unsupported conclusions and draft REPORT.md.
 
 ### Update
 
@@ -96,7 +123,7 @@ With the `skills` CLI: `npx skills update`. With git:
 git -C ~/.kiro/skills/BuggsBounty-Hunter-Skill pull
 ```
 
-## Step 2 (recommended): download the prior-art data
+## Optional reference library: prior-art data
 
 The disclosed-report and writeup data comes from third-party sources, so it is **not included in this repository**. You download it once, onto your machine:
 
@@ -145,32 +172,36 @@ codex plugin add patching-bugs@trailofbits
 
 Some vendored plugins use Python (`uv`) or shell scripts, and `firebase-apk-scanner` sends real requests. Read a script before running it and only run scanners against in-scope assets.
 
-## How it works
+## Review lifecycle
 
 ```
-Scope -> Threat model -> Recon -> Hypothesis -> Brocard triage -> Prior art
-      -> Manual test with control (evidence recorded) -> Proof and false-positive gates
-      -> Variant hunt -> Score -> Explanation self-check -> Report and package
-      -> Lint and freeze -> Human approval -> Send (outside the skill) -> Record send
+Scope -> Review supplied records -> Classify and cite claims -> Report
+      -> Lint and freeze -> Independent signed decision -> Explanation verification
+      -> Explicit approval -> External delivery -> Private follow-up
 ```
 
 Each finding lives in one directory with one source of truth (`templates/finding.yaml`). Check it:
 
 ```bash
-node scripts/lint-finding.mjs BB-0001          # flags and problems, separately
-node scripts/evidence.mjs verify BB-0001       # evidence hashes
-node scripts/check-submission.mjs BB-0001 --freeze
-node scripts/check-submission.mjs BB-0001      # package check
-node tests/regressions.mjs                     # the check suite itself (Bun or Node)
+node scripts/lint-finding.mjs ../BB-0001          # flags and problems, separately
+node scripts/evidence.mjs verify ../BB-0001       # evidence hashes
+node scripts/check-submission.mjs ../BB-0001 --freeze
+node scripts/check-submission.mjs ../BB-0001      # package check
+node scripts/session.mjs resume ../BB-0001        # private checkpoint
 ```
 
-Structure, CVSS, redaction and evidence flags do not show that a bug is real. The lint says so in its output. Only evidence and a human verification do. The older report checker still works:
+Checks establish document integrity. A reviewer still needs to judge the evidence. The legacy `proof-gate.mjs` is a standalone report checker, not a replacement for schema 3 lint.
+
+## Local checks and benchmarks
 
 ```bash
-node scripts/proof-gate.mjs my-report.md
+node tests/regressions.mjs
+node --test tests/benchmark.test.mjs BuggsBounty-Review-v2/tests/review.test.cjs
+node BuggsBounty-Review-v2/benchmark/run.cjs
+node benchmark/score.mjs answers.json            # supply fresh blind responses
 ```
 
-Nothing in the scripts sends mail or contacts a vendor. Sending is a separate step that needs approval (`references/submission.md`).
+CI runs the first three commands on Windows and Linux under Node 22 and 24. The desk benchmark uses saved answers. For a new agent evaluation, use the [blind benchmark instructions](benchmark/README.md).
 
 ## Repository layout
 
@@ -184,7 +215,7 @@ references/
   submission.md               prepare, approve, send, record; vendor dispositions
   environment-contract.md     cleanup, ledger, failure classes
   finding-layout.md           one finding directory, evidence manifest
-  capabilities.md             harness-neutral capability names and fallbacks
+  capabilities.md             filesystem, shell and reviewer requirements
   session-profile.yaml        declared preferences template
   validation-and-proof.md     proof gate and explanation gate
   report-template.md          report structure (checked by proof-gate)
@@ -196,15 +227,22 @@ references/
   vulns/                      16 per-class playbooks
   data/                       generated locally by setup-data.mjs
 scripts/
+  finding.mjs                 initialize, try an example, sync citations, diagnose readiness
   lint-finding.mjs            flags, state rules, evidence, CVSS, redaction, stale status
   evidence.mjs                record and verify evidence hashes
   scan-secrets.mjs            secrets, session material, emails
   check-submission.mjs        freeze, package check, send gate, one-send lock (never sends)
+  migrate-finding.mjs         schema 2 migration or new schema 3 draft
+  review.mjs                  workspace/packet bridge and decision verification
+  session.mjs                 event checkpoints and resume
   check-roots.mjs             one root cause in several findings
-  lib/                        yaml-lite (no dependencies), cvss, shared enums
+  lib/                        yaml-lite, claims, package integrity, cvss, shared enums
   proof-gate.mjs, searches, setup-data, sync-companions, rebuild/
-tests/regressions.mjs         regression suite for the checks
-templates/                    finding.yaml, REPORT.md
+tests/                        workflow and benchmark scorer regressions
+benchmark/                    blind offline evaluation and metrics
+examples/export/              fictional example used by finding.mjs example
+BuggsBounty-Review-v2/         independent reviewer desk, shared engine and tests
+templates/                    finding.yaml, REPORT.md, delivery.yaml, approval.yaml
 vendor/README.md              companion skills index
 vendor/                       unmodified third-party skills with licenses
 ```
@@ -215,7 +253,7 @@ vendor/                       unmodified third-party skills with licenses
 - **`npx skills` fails on an old Node**: the CLI needs Node.js 22.20+. Use `bunx skills add ...`, upgrade Node, or use the manual git install.
 - **`Data not found`**: run `node scripts/setup-data.mjs`.
 - **Lint says "report is not supported"**: the report state is higher than the checks allow. Lower `status.report` or fix the failing check. The lint never raises a state for you.
-- **Lint says "stale"**: `REPORT.md` status snapshot differs from `finding.yaml`. Update the snapshot line, then re-freeze.
+- **Lint says "stale"**: check the technical snapshot or delivery lock. Never edit a frozen report. Make a new draft for technical changes.
 - **Setup fails**: it needs Node 18+, internet access and `tar` (built into Windows 10+, macOS and Linux). Otherwise use the manual steps in `scripts/rebuild/README.md`.
 - **Skill name**: the frontmatter name is `buggsbounty-hunter-skill` (lowercase, as most agents require). The repository and folder use `BuggsBounty-Hunter-Skill`.
 

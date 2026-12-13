@@ -109,7 +109,7 @@ Scope note: the playbooks cover web, API, mobile and cloud findings. Internal ne
 4. What did I not test, and what could make this not exploitable?
 5. Would I be comfortable explaining this on a call with the triager, without notes?
 
-If any answer is weak, fix the gap or drop the report. Run `node scripts/proof-gate.mjs <report.md>` for the mechanical part of the check. It cannot judge truth, only completeness.
+If any answer is weak, document the gap. Run `node scripts/lint-finding.mjs <dir> --json` for the mechanical checks. They cannot judge truth, only completeness.
 
 ## Added gate items (Trail of Bits practices)
 8. **Reached marker.** The reproduction proves it reached the behavior, not just that something failed. Capture the exact response or output that shows the asserted behavior. A 500, a timeout or a nonzero exit alone proves nothing (`references/fix-verification-and-patching.md`).

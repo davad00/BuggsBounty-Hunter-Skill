@@ -10,26 +10,25 @@
 //   redaction_pass      no secret, session material or unallowed email in the package.
 //   evidence_complete   each claim cites recorded evidence whose hash still matches, from a non-failed run, with no model output.
 //   package_verified    submission/ matches the frozen package (check-submission.mjs).
-//   human_verified      a human verified the explanation and the claims. Only a human sets this.
+//   human_verified      matching human verification record. The signed decision is checked separately.
 // None of these flags proves that the vulnerability is real. Only evidence and a human verification do.
 import fs from 'node:fs';
 import path from 'node:path';
 import * as Y from './lib/yaml-lite.mjs';
-import { ENUMS, REPORT_LADDER, REPORT_HEADINGS, MODEL_ERROR_PATTERNS, FINDING_ID, RESEARCH_PRODUCTION_OK } from './lib/enums.mjs';
+import { ENUMS, REPORT_LADDER, FINDING_ID, RESEARCH_PRODUCTION_OK } from './lib/enums.mjs';
 import { validateCvss } from './lib/cvss.mjs';
-import { scanTree } from './scan-secrets.mjs';
+import { scanFinding } from './scan-secrets.mjs';
 import { verifyEvidence, readManifest } from './evidence.mjs';
-import { checkPackage } from './check-submission.mjs';
-import { isMain } from './lib/util.mjs';
+import { checkApproval, checkPackage, validTime } from './lib/package.mjs';
+import { checkReportLinks, reportSections, validateClaims } from './lib/claims.mjs';
+import { isMain, regularFile, textFile } from './lib/util.mjs';
 
 const ladder = (v) => REPORT_LADDER.indexOf(v);
 const LIVE_ENV = ['production', 'staging'];
 
 export function snapshotOf(status = {}) {
-  return `research=${status.research}; evidence_level=${status.evidence_level}; report=${status.report}; submission=${status.submission}; impact_confidence=${status.impact_confidence}`;
+  return `research=${status.research}; evidence_level=${status.evidence_level}; impact_confidence=${status.impact_confidence}`;
 }
-
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function lintFinding(dir) {
   const problems = [];
@@ -45,11 +44,12 @@ export function lintFinding(dir) {
   if (!fs.existsSync(file)) return empty('finding.yaml is missing');
   let f;
   try {
-    f = Y.read(file);
+    f = Y.read(regularFile(dir, 'finding.yaml'));
   } catch (e) {
     return empty(`finding.yaml does not parse: ${e.message}`);
   }
 
+  if (f.schema !== 3) return empty('Expected finding schema 3. Use scripts/migrate-finding.mjs on a schema 2 folder.');
   // ---- schema
   const tg = f.target ?? {};
   const st = f.status ?? {};
@@ -58,11 +58,13 @@ export function lintFinding(dir) {
   const claims = Array.isArray(f.claims) ? f.claims : [];
   const req = (name, ok, msg) => { if (!ok) add('schema', `${name}: ${msg}`); };
   const inList = (list) => (v) => list.includes(v);
+  const filled = (s) => typeof s === 'string' && Boolean(s.trim());
+  req('revision', Number.isSafeInteger(f.revision) && f.revision >= 1, 'must be a positive integer');
   req('id', typeof f.id === 'string' && FINDING_ID.test(f.id), 'required, format BB-0001');
-  req('root_cause_id', typeof f.root_cause_id === 'string' && f.root_cause_id.length > 0, 'required; all variants of one root cause share it');
-  req('title', typeof f.title === 'string' && f.title.length > 0, 'required');
+  req('root_cause_id', filled(f.root_cause_id) && f.root_cause_id !== 'RC-EXAMPLE-ROOT', 'replace the example with the shared root cause ID');
+  req('title', filled(f.title) && f.title !== 'Short statement of the root cause and effect', 'required');
   req('target.environment', inList(ENUMS.environment)(tg.environment), `must be one of ${ENUMS.environment.join(', ')}`);
-  req('target.name', typeof tg.name === 'string' && tg.name.length > 0, 'required: name what was tested');
+  req('target.name', filled(tg.name) && tg.name !== 'What was tested, with version and where it ran', 'required: name what was tested');
   req('status.research', inList(ENUMS.research)(st.research), `must be one of ${ENUMS.research.join(', ')}`);
   req('status.evidence_level', inList(ENUMS.evidence_level)(st.evidence_level), `must be one of ${ENUMS.evidence_level.join(', ')}`);
   req('status.report', inList(REPORT_LADDER)(st.report), `must be one of ${REPORT_LADDER.join(', ')}`);
@@ -74,10 +76,9 @@ export function lintFinding(dir) {
   req('vendor_disposition.value', inList(ENUMS.disposition)(f.vendor_disposition?.value), `must be one of ${ENUMS.disposition.join(', ')}`);
   req('explanation.status', inList(ENUMS.explanation)(ex.status), `must be one of ${ENUMS.explanation.join(', ')}`);
   req('claims', Array.isArray(f.claims), 'must be a list (may be empty while the finding is a lead)');
-  req('unknowns', Array.isArray(f.unknowns), 'must be a list (may be empty)');
-  for (const c of claims) {
-    if (!c || !c.id || !c.text || !Array.isArray(c.evidence)) add('schema', `claim ${c?.id ?? '?'}: needs id, text and an evidence list`);
-  }
+  req('unknowns', Array.isArray(f.unknowns) && f.unknowns.every((s) => typeof s === 'string' && s.trim()), 'must be a list of nonempty strings (may be empty)');
+  req('program.name', filled(f.program?.name) && f.program.name !== 'Program name', 'required');
+  req('program.scope_ref', filled(f.program?.scope_ref) && f.program.scope_ref !== 'policy section or asset-list entry', 'required');
 
   // ---- state consistency (references/state-model.md)
   const r = st.research;
@@ -103,7 +104,7 @@ export function lintFinding(dir) {
   if (st.impact_confidence === 'high' && !(fl.real_user_impact_verified === true && e === 'end_to_end')) {
     addState('impact_confidence high needs flags.real_user_impact_verified: true and evidence_level end_to_end.');
   }
-  if (f.vendor_disposition?.value && f.vendor_disposition.value !== 'none' && sub === 'unsubmitted') {
+  if (f.vendor_disposition?.value && f.vendor_disposition.value !== 'none' && ['unsubmitted', 'approved'].includes(sub)) {
     addState('vendor_disposition is set but the finding was never submitted.');
   }
 
@@ -115,37 +116,19 @@ export function lintFinding(dir) {
     add('evidence', `evidence/MANIFEST.yaml does not parse: ${err.message}`);
   }
   const ev = verifyEvidence(dir);
-  let evidenceOk = ev.ok && claims.length > 0;
+  const citations = validateClaims(dir, claims, manifest.entries, env);
+  let evidenceOk = ev.ok && citations.complete;
   for (const p of ev.problems) add('evidence', p);
-  if (claims.length === 0 && ladder(rep) >= 1) add('evidence', 'report is past draft but there are no claims');
-  const byPath = new Map(manifest.entries.map((x) => [x.path, x]));
-  for (const c of claims) {
-    const list = Array.isArray(c?.evidence) ? c.evidence : [];
-    if (list.length === 0) {
-      evidenceOk = false;
-      if (ladder(rep) >= 1) add('evidence', `claim ${c?.id ?? '?'} has no evidence`);
-      continue;
-    }
-    for (const p of list) {
-      const entry = byPath.get(p);
-      if (!entry) {
-        evidenceOk = false;
-        add('evidence', `claim ${c.id} cites ${p}, which is not recorded in evidence/MANIFEST.yaml`);
-        continue;
-      }
-      if (entry.result_class === 'env_fail') {
-        evidenceOk = false;
-        add('evidence', `claim ${c.id} cites ${p}, which is an environment failure and not proof`);
-      }
-      const full = path.join(dir, p);
-      if (fs.existsSync(full)) {
-        const text = fs.readFileSync(full, 'utf8');
-        if (MODEL_ERROR_PATTERNS.some((re) => re.test(text))) {
-          evidenceOk = false;
-          add('evidence', `claim ${c.id} cites ${p}, which contains model or client error output, not target behavior`);
-        }
-      }
-    }
+  for (const p of citations.problems) add('evidence', p);
+  for (const name of citations.unused) {
+    const msg = `${name} is uncited. Review its relevance before packaging; preserve contrary evidence and record limitations.`;
+    if (rep === 'draft') warnings.push(msg);
+    else add('evidence', msg);
+  }
+  if (!citations.complete) {
+    const msg = 'Need at least one observed claim and exact citations for every claim. Move unresolved claims to Not Verified.';
+    if (ladder(rep) >= 1) add('evidence', msg);
+    else warnings.push(msg);
   }
 
   // ---- environment ledger (references/environment-contract.md)
@@ -153,7 +136,7 @@ export function lintFinding(dir) {
   let ledgerOk = true;
   if (fs.existsSync(ledgerFile)) {
     try {
-      const ledger = Y.read(ledgerFile).entries ?? [];
+      const ledger = Y.read(regularFile(dir, 'internal/environment-ledger.yaml')).entries ?? [];
       for (const entry of ledger) {
         if (!ENUMS.ledger_status.includes(entry.status)) { add('environment', `ledger ${entry.id}: status must be ${ENUMS.ledger_status.join(', ')}`); ledgerOk = false; }
         else if (entry.status === 'active') { add('environment', `active leftover: ${entry.id} (${entry.kind}). Clean it up, or mark it residual with a reason.`); ledgerOk = false; }
@@ -170,17 +153,20 @@ export function lintFinding(dir) {
   const reportFile = path.join(dir, 'REPORT.md');
   let structureOk = false;
   let snapshotOk = false;
-  if (!fs.existsSync(reportFile)) {
-    add('structure', 'REPORT.md is missing');
+  if (!fs.existsSync(reportFile) || !fs.readdirSync(dir).includes('REPORT.md')) {
+    add('structure', 'REPORT.md is missing (use this exact capitalization)');
   } else {
-    const text = fs.readFileSync(reportFile, 'utf8');
-    const missing = REPORT_HEADINGS.filter((h) => !new RegExp(`^#{1,4}\\s+${escapeRe(h)}\\b`, 'mi').test(text));
-    if (missing.length) add('structure', `REPORT.md is missing sections: ${missing.join(', ')}`);
-    structureOk = missing.length === 0;
-    const snap = text.match(/<!--\s*status-snapshot:\s*(.*?)\s*-->/);
-    if (!snap) add('stale', 'REPORT.md has no <!-- status-snapshot: ... --> line');
-    else if (snap[1] !== snapshotOf(st)) add('stale', `REPORT.md status-snapshot is stale. It says "${snap[1]}" but finding.yaml says "${snapshotOf(st)}".`);
-    else snapshotOk = true;
+    try {
+      const text = textFile(regularFile(dir, 'REPORT.md'));
+      const review = reportSections(text);
+      if (citations.complete) review.problems.push(...checkReportLinks(text, review.sections, f, manifest.entries));
+      for (const p of review.problems) add('structure', p);
+      structureOk = review.problems.length === 0;
+      const snaps = [...text.matchAll(/<!--\s*status-snapshot:\s*(.*?)\s*-->/g)];
+      if (snaps.length !== 1) add('stale', 'REPORT.md needs exactly one <!-- status-snapshot: ... --> line');
+      else if (snaps[0][1] !== snapshotOf(st)) add('stale', `REPORT.md status-snapshot is stale. Expected "${snapshotOf(st)}".`);
+      else snapshotOk = true;
+    } catch (err) { add('structure', err.message); }
   }
   const hasLock = fs.existsSync(path.join(dir, 'submission', 'SEND.lock'));
   const hasApproval = fs.existsSync(path.join(dir, 'submission', 'APPROVAL.yaml'));
@@ -196,28 +182,39 @@ export function lintFinding(dir) {
 
   // ---- redaction (internal/ is not part of the package)
   const allow = Array.isArray(f.redaction?.allow) ? f.redaction.allow : [];
-  const hits = scanTree(dir, { allow, skip: (rel) => rel.startsWith('internal/') });
+  const hits = scanFinding(dir, allow);
   for (const h of hits) add('redaction', `${h.kind} at ${h.file}:${h.line} (${h.sample})`);
   const redactionOk = hits.length === 0;
 
   // ---- package
   let packageOk = false;
+  let packageHash;
   if (fs.existsSync(path.join(dir, 'submission', 'MANIFEST.yaml'))) {
     const pk = checkPackage(dir);
     packageOk = pk.ok;
+    packageHash = pk.package_sha256;
     for (const p of pk.problems) add('submission', p);
+  }
+  if (hasApproval || sub !== 'unsubmitted') {
+    for (const p of checkApproval(dir, f, packageHash)) add('submission', p);
+  }
+  const humanOk = packageOk && ex.status === 'human_verified' &&
+    typeof ex.verified_by === 'string' && Boolean(ex.verified_by.trim()) && validTime(ex.verified_at) &&
+    ex.package_sha256 === packageHash && claims.length > 0 && claims.every((c) => c?.review_status === 'supported');
+  if (ex.status === 'human_verified' && !humanOk) {
+    addState('Human verification needs a named reviewer, UTC timestamp, matching frozen package hash and supported claims.');
   }
 
   // ---- computed report state from the checks alone
   let computed = 'draft';
   if (evidenceOk && claims.length > 0) computed = 'evidence_complete';
-  if (computed === 'evidence_complete' && structureOk && snapshotOk && cvssOk && redactionOk) computed = 'lint_clean';
+  if (computed === 'evidence_complete' && !citations.unused.length && structureOk && snapshotOk && cvssOk && redactionOk &&
+    !problems.some((p) => p.group === 'schema' || p.group === 'state')) computed = 'lint_clean';
   if (computed === 'lint_clean' && packageOk) computed = 'package_verified';
-  if (computed === 'package_verified' && ex.status === 'human_verified') computed = 'human_verified';
+  if (computed === 'package_verified' && humanOk) computed = 'human_verified';
   if (ladder(rep) > ladder(computed)) addState(`report=${rep} is not supported. The checks reach only ${computed}.`);
   else if (ladder(rep) < ladder(computed)) warnings.push(`report is ${rep} but the checks reach ${computed}: update status.report`);
 
-  const humanOk = ex.status === 'human_verified';
   const flags = {
     structure_pass: structureOk,
     status_snapshot_pass: snapshotOk,
@@ -247,7 +244,7 @@ if (isMain(import.meta.url)) {
       console.log('\nWarnings:');
       for (const w of r.warnings) console.log(`  ${w}`);
     }
-    console.log('\nThese flags check documents and records. They do not prove the vulnerability is real. Only evidence and human_verified do.');
+    console.log('\nThese flags check documents and records. Verify the independent signature separately with review.mjs verify.');
   }
   process.exit(r.problems.length ? 1 : 0);
 }

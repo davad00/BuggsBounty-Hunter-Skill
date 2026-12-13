@@ -1,0 +1,8 @@
+# Human approval for one frozen package and delivery route. Copy into submission/APPROVAL.yaml.
+report_id: null
+package_sha256: null
+approval_sha256: null
+recipient: null
+subject: null
+approved_by: null
+approved_at: null

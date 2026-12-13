@@ -1,7 +1,8 @@
 # Source of truth for one finding. Schema and rules: references/finding-layout.md and references/state-model.md
 # Check it with: node scripts/lint-finding.mjs <finding-dir>
-schema: 2
-id: BB-0001                          # unique per program, format BB-<something>
+schema: 3
+revision: 1                          # incremented by migrate-finding.mjs for a new revision
+id: BB-0001                          # 4 to 6 digits for the signed review desk
 root_cause_id: RC-EXAMPLE-ROOT       # one per root cause; variants share it (see check-roots.mjs)
 title: "Short statement of the root cause and effect"
 program:
@@ -28,18 +29,28 @@ flags:
   provider_behavior_verified: false
   real_user_impact_verified: false
 cvss:
-  version: "3.1"
+  version: "4.0"
   vector: null                       # CVSS:3.1/... or CVSS:4.0/...
   score: null                        # v3.1 is recomputed from the vector; v4.0 is taken from the calculator
   score_source: null                 # first-calculator for v4.0
-claims:
-  - id: C1
-    text: "One falsifiable claim the report makes"
-    evidence: []                     # paths recorded in evidence/MANIFEST.yaml
+claims: []
+# Replace [] above with a block list. Use only recorded, redacted text.
+#   - id: C1
+#     text: "The supplied export contains seven rows."
+#     classification: observed         # observed | inferred | unverified | contradicted
+#     environment: local
+#     confidence: medium               # low | medium | high
+#     limitations:
+#       - "Only one export was supplied."
+#     review_status: pending           # the signed review sets supported or returned
+#     evidence:
+#       - path: evidence/counts.txt
+#         lines: "2-3"                 # 1-based, inclusive
 unknowns: []                         # what was not verified, and why
 explanation:
   status: pending                    # pending | agent_answered | human_verified | not_required
   verified_by: null
   verified_at: null
+  package_sha256: null                 # verifier records the exact reviewed package
 redaction:
   allow: []                          # strings the secret/PII scan may ignore, e.g. your own test account email
