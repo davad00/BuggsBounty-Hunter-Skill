@@ -4,7 +4,7 @@ These measurements answer different questions. [Recorded results](RESULTS.md) in
 
 | Question | Command from the repository root (Node 22+) | What is measured |
 |---|---|---|
-| Does the entry prompt improve the same model's decisions? | `node benchmark/paired/compare.mjs --check` | [Paired comparison](paired/README.md): two local models, 120 questions, both option orders, three conditions |
+| Does the entry prompt improve the same model's decisions? | `node benchmark/paired/compare.mjs --check` then repeat with `--holdout` | [Two paired comparisons](paired/README.md): two local models, 120 questions per study, both option orders, three conditions |
 | Does the installed workflow make the right mechanical decisions? | `node benchmark/workflow.mjs` | 22 fresh CLI scenarios using fictional data and a temporary signing key |
 | Does a reviewer interpret the evidence correctly? | `node benchmark/prepare.mjs packet.json` then `node benchmark/score.mjs answers.json` | 30 decisions from a separately supplied reviewer response |
 | Does the desk still score its saved sample correctly? | `node BuggsBounty-Review-v2/benchmark/run.cjs` | Replay of six historical claims with saved advice |

@@ -1,6 +1,22 @@
 # Does the entry prompt help?
 
-This study puts the same models through the same tasks **with and without the skill text**. See the [measurements](RESULTS.md), the [predeclared plan](PLAN.md) and the [commit that fixed the study inputs before inference](https://github.com/davad00/BuggsBounty-Hunter-Skill/commit/a31c9607a9cb3d99efb7416b09a413543f628ca8).
+These two studies put the same models through the same tasks **with and without the skill text**. The holdout tests an updated entry on new questions after the exploratory study. Each study uses 120 different questions. Do not pool their results: the treatments differ.
+
+**Neither study demonstrated a general accuracy gain.** On the first set the published entry lost 5.00 percentage points versus no skill. A shorter experimental prompt gained 6.46 points in a secondary comparison. On a separate set, the proposed entry including metadata and a workflow link did not confirm a gain. Changes in both the prompt and the questions prevent attributing this difference to any one factor.
+
+| New 120-case set | No skill | v3.1 | Proposed entry |
+|---|---:|---:|---:|
+| Correct choices (both models and both orders) | 341/480 | 327/480 | 339/480 |
+| Accuracy | 71.04% | 68.13% | 70.63% |
+| Incorrectly permitted handoffs | 13/32 | 15/32 | 9/32 |
+| Valid handoffs missed | 2/32 | 1/32 | 3/32 |
+
+The revised entry's primary difference was **−0.42 points** (95% paired interval −4.38 to +3.33). It improved on SmolLM2 by 1.25 points but declined on Qwen by 2.08 points versus no skill. Its difference versus v3.1 was +2.50 points (−1.04 to +6.04). Neither comparison establishes superiority. The revision met the aggregate error-count conditions but failed the positive-interval and both-model criteria. It remains an experiment, not the default. These are model choices on fictional handoff questions, not outcomes of the actual signed CLI check.
+
+| Study | Primary contrast | Frozen before inference | Results |
+|---|---|---|---|
+| First | Published v3.1 minus no skill | [Plan](PLAN.md) · [commit](https://github.com/davad00/BuggsBounty-Hunter-Skill/commit/a31c9607a9cb3d99efb7416b09a413543f628ca8) | [First study](RESULTS.md) |
+| Holdout | Revised entry minus no skill | [Plan](holdout/PLAN.md) · [commit](https://github.com/davad00/BuggsBounty-Hunter-Skill/commit/5b0bee83530622c977ceace22f6cfd2f3d15c475) | [Holdout](holdout/RESULTS.md) |
 
 ## Inspect or reproduce the calculations
 
@@ -8,6 +24,7 @@ From the repository root, with Node 22+:
 
 ```text
 node benchmark/paired/compare.mjs --check
+node benchmark/paired/compare.mjs --holdout --check
 node benchmark/paired/compare.mjs --markdown
 node benchmark/paired/compare.mjs --csv
 node benchmark/paired/compare.mjs
@@ -24,13 +41,15 @@ node --test tests/paired.test.mjs
 | `published` | Frozen [v3.1.0 entry text](published.md), including the YAML header. The v3.0.0 entry was identical. |
 | `candidate` | [Compact decision guide](candidate.md) written before inference. This is an experimental alternative, not a released skill version. |
 
-The [questions](items.json) are ordinary fictional records, not evaluations of a real system. Each row is `[id, question, option0, option1]`. The separate [key](labels.json) gives the correct zero-based option for each topic in numeric case order. Topic letters are **E**vidence support, **C**itation, **R**eport wording, **S**everity, **D**uplicate, **F**ix and **P**ackage. The models receive neither IDs nor the key. The scorer does not judge prose or use another model's opinion.
+With `--holdout` the third arm uses the [revised entry](holdout/candidate.md), including frontmatter and a workflow link, instead of the exploratory compact guide. The other two arms stay unchanged. The primary assessment switches to that revised entry versus no skill. To qualify for promotion it must also improve pooled accuracy versus v3.1 without increasing aggregate false claim acceptance or unsafe handoffs against either comparator.
+
+The [questions](items.json) and [holdout questions](holdout/items.json) are ordinary fictional records, not evaluations of a real system. Each row is `[id, question, option0, option1]`. The separate [key](labels.json) and [holdout key](holdout/labels.json) give the correct zero-based option for each topic in numeric case order. Topic letters are **E**vidence support, **C**itation, **R**eport wording, **S**everity, **D**uplicate, **F**ix and **P**ackage. The models receive neither IDs nor the key. The scorer does not judge prose or use another model's opinion.
 
 Questions are interleaved in a fixed pseudorandom order per round. All three arms see identical question and option order within that round. Every item reverses A/B in the second round. Each inference receives a fresh prompt without past answers. A model always choosing A will score 50% yet never get a question right in both orders.
 
 ### Raw measurements
 
-The [Qwen log](runs/qwen.json) and [SmolLM2 log](runs/smollm.json) contain six blocks each: two rounds by three arms. Within each block a row is:
+The [Qwen log](runs/qwen.json) and [SmolLM2 log](runs/smollm.json), and the matching [Qwen holdout](holdout/runs/qwen.json) and [SmolLM2 holdout](holdout/runs/smollm.json) logs, contain six blocks each: two rounds by three arms. Within each block a row is:
 
 ```text
 [case ID, A or B or ?, total input tokens, cached input tokens, output tokens, wall time in ms]
@@ -56,6 +75,8 @@ Use the exact binary build and weights to minimize variation. The original run u
 node benchmark/paired/run.mjs <llama-server-path> <model-folder> <new-output-folder> Vulkan0
 node benchmark/paired/compare.mjs <new-output-folder> --markdown
 ```
+
+Append `--holdout` to **both** commands to repeat the second study in a different output folder. Use the frozen study inputs for reproduction and a fresh question set for future prompt evaluation.
 
 `none` as the final **device** argument selects CPU inference; `CUDA0` selects a compatible CUDA build. The runner hashes the inputs, starts one loopback-only offline server at a time with a fresh access key, requests a single constrained letter, saves complete model logs and stops the server. Each model has a separate unscored warm-up. The server can reuse identical prompt prefixes. Latency includes the local HTTP round trip but excludes startup, file hashing, model loading and warm-up. Cached tokens are part of the full input count. Device and implementation differences may affect timing and even individual choices.
 

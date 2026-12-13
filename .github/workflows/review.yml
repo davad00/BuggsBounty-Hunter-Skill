@@ -20,6 +20,7 @@ jobs:
       - run: node tests/regressions.mjs
       - run: node --test tests/benchmark.test.mjs tests/paired.test.mjs BuggsBounty-Review-v2/tests/review.test.cjs
       - run: node benchmark/paired/compare.mjs --check
+      - run: node benchmark/paired/compare.mjs --holdout --check
       - run: node BuggsBounty-Review-v2/benchmark/run.cjs
       - run: node benchmark/prepare.mjs packet.json
       - name: Verify the standalone archive

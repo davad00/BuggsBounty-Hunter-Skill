@@ -1,6 +1,6 @@
 # Measured benchmark results
 
-For the comparison of **no skill versus the published entry prompt and a compact candidate**, see the [paired model measurements](paired/RESULTS.md). The software checks below are separate from that experiment.
+For the comparison of **no skill versus the published entry prompt and two shorter alternatives**, see the [paired model measurements and holdout](paired/README.md). Neither primary comparison met its success criteria. The software checks below are separate from those experiments.
 
 ## CLI benchmark
 

@@ -8,6 +8,20 @@ const key = JSON.parse(fs.readFileSync(new URL('../benchmark/paired/labels.json'
 const rounds = [trial(0), trial(1)];
 const truth = (row) => key[row.id[0]][Number(row.id.slice(1)) - 1] ^ row.flip;
 const letter = (n) => n ? 'B' : 'A';
+
+test('holdout uses fresh questions and the same topic counts as the exploratory comparison', () => {
+  const load = (file) => JSON.parse(fs.readFileSync(new URL(`../benchmark/paired/holdout/${file}.json`, import.meta.url), 'utf8'));
+  const bank = load('items');
+  const labels = load('labels');
+  assert.equal(bank.length, 120);
+  assert.equal(new Set([...rounds[0].map((r) => r.question), ...bank.map((r) => r[1])]).size, 240);
+  assert.deepEqual(bank.map(([id]) => id).sort(), rounds[0].map((r) => r.id).sort());
+  for (const [topic, expected] of Object.entries(key)) {
+    assert.equal(labels[topic].length, expected.length);
+    assert.ok(labels[topic].every((v) => v === 0 || v === 1));
+    assert.equal(labels[topic].filter((v) => v === 1).length, expected.length / 2);
+  }
+});
 function synthetic(choose) {
   return Object.fromEntries(Object.entries(models).map(([model, spec]) => [model, {
     model, modelSha256: spec.sha256, format: 'bb.paired/1', protocolHash,
