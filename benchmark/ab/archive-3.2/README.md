@@ -1,13 +1,15 @@
 # How to reproduce the comparison
 
+**Archived v3.2 study.** Use the [v3.2.0 checkout](https://github.com/davad00/BuggsBounty-Hunter-Skill/tree/v3.2.0) for the commands and original paths below. The main branch runs the current comparison.
+
 Run `node benchmark/compare.mjs` from the repository root for the two scores, or add `--check` to verify the published table. Node 22+ is sufficient. `--json` provides breakdowns and input digests. `--csv` exports all responses. No downloads or inference are needed to verify existing measurements.
 
-The [plan](PLAN.md), [inputs](cases.json), [answer key](key.json) and [test conditions](protocol.mjs) were [published before inference](https://github.com/davad00/BuggsBounty-Hunter-Skill/commit/88f4b3167f37d05c2991b54c7a3b0003964bed2a).
+The [plan](PLAN.md), [inputs](cases.json), [answer key](key.json) and [test conditions](https://github.com/davad00/BuggsBounty-Hunter-Skill/blob/v3.2.0/benchmark/ab/protocol.mjs) were [published before inference](https://github.com/davad00/BuggsBounty-Hunter-Skill/commit/88f4b3167f37d05c2991b54c7a3b0003964bed2a).
 
 ## Exactly two conditions
 
 1. **Without skill:** the model receives the fictional record, question, two choices and a shared instruction to choose A or B.
-2. **With skill:** the same model sees the same inputs plus the [actual entry file](../../SKILL.md). On 80 typed records the harness also calls the [shipped inspector](../../scripts/lib/inspect.mjs) and supplies its factual diagnostics. It receives only the record. On 40 prose questions there is no helper output.
+2. **With skill:** the same model sees the same inputs plus the [actual entry file](https://github.com/davad00/BuggsBounty-Hunter-Skill/blob/v3.2.0/SKILL.md). On 80 typed records the harness also calls the [shipped inspector](https://github.com/davad00/BuggsBounty-Hunter-Skill/blob/v3.2.0/scripts/lib/inspect.mjs) and supplies its factual diagnostics. It receives only the record. On 40 prose questions there is no helper output.
 
 This tests a model using a tool-assisted workflow against an unaided model. The baseline does not receive a calculator or equivalent checker. A correct calculation can settle a question directly. Do not attribute the difference to instructions alone. Models do not need to discover a command, operate on files, write a report or approve anything in this test.
 
@@ -23,7 +25,7 @@ Two quantized local instruction models answer in both option orders. The second 
 
 ## Run fresh inference
 
-Use the pinned model files and llama.cpp build in [the local runtime instructions](../paired/README.md#run-new-local-inference). Save weights as `qwen.gguf` and `smollm.gguf`. The runner verifies their SHA-256 hashes before starting a loopback-only server. Use an empty destination that does not yet exist:
+Use the pinned model files and llama.cpp build in [the local runtime instructions](../../paired/README.md#run-new-local-inference). Save weights as `qwen.gguf` and `smollm.gguf`. The runner verifies their SHA-256 hashes before starting a loopback-only server. Use an empty destination that does not yet exist:
 
 ```text
 node benchmark/ab/run.mjs <llama-server-path> <model-folder> <new-output-folder> Vulkan0

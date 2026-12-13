@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { digest, isMain } from '../scripts/lib/util.mjs';
-import { cases, conditions, order, protocolHash, trial, weights } from './ab/protocol.mjs';
+import { advisoryFor, cases, conditions, order, promptHash, protocolHash, trial, weights } from './ab/protocol.mjs';
 
 const base = fileURLToPath(new URL('./ab/', import.meta.url));
 const key = JSON.parse(fs.readFileSync(path.join(base, 'key.json'), 'utf8'));
@@ -24,12 +24,13 @@ const median = (numbers) => {
 };
 
 export function decode(logs) {
-  requireData(new Set(ids).size === 120 && ids.length === 120 && ids.every((id) => [0, 1].includes(answer(id))), 'Invalid question bank or key.');
-  requireData(Object.keys(logs).length === models.length, 'Supply both model logs.');
+  requireData(new Set(ids).size === 140 && ids.length === 140 && ids.every((id) => [0, 1].includes(answer(id))), 'Invalid question bank or key.');
+  requireData(Object.keys(logs).length === models.length + 1, 'Supply both model logs and the text inspection log.');
+  const prompts = promptHash(advisoryFor(logs.text));
   const rows = [];
   for (const model of models) {
     const log = logs[model];
-    requireData(log?.format === 'bb.ab/1' && log.protocolHash === protocolHash, `Wrong benchmark inputs for ${model}.`);
+    requireData(log?.format === 'bb.ab/2' && log.protocolHash === protocolHash && log.prompts === prompts, `Wrong benchmark inputs for ${model}.`);
     requireData(log.model === model && log.modelSha256 === weights[model].sha256, 'Model fingerprint mismatch.');
     requireData(/^[0-9a-f]{64}$/.test(log.runtime?.binarySha256) && digest(log.runtime) === digest(logs[models[0]].runtime), 'Runtime mismatch.');
     const schedule = [0, 1].flatMap((round) => order(model, round).map((condition) => ({ round, condition })));
@@ -69,10 +70,11 @@ function match(rows) {
 }
 
 // Resample questions, preserving the number in each topic and pairing all models and both orders.
-function interval(rows) {
-  const scores = map(ids, () => 0);
+function interval(rows, comparisons = 1) {
+  const subset = [...new Set(rows.map((r) => r.id))];
+  const scores = map(subset, () => 0);
   for (const row of rows) scores[row.id] += (row.condition === 'with' ? 1 : -1) * row.correct;
-  const strata = Object.keys(categories).map((k) => ids.filter((id) => id[0] === k).map((id) => scores[id]));
+  const strata = Object.keys(categories).map((k) => subset.filter((id) => id[0] === k).map((id) => scores[id])).filter((s) => s.length);
   let state = 0x8ac25177;
   const samples = [];
   for (let i = 0; i < 10000; i++) {
@@ -88,25 +90,39 @@ function interval(rows) {
     samples.push(100 * sum / (rows.length / 2));
   }
   samples.sort((a, b) => a - b);
-  return [samples[249], samples[9749]];
+  const tail = .025 / comparisons;
+  return [samples[Math.ceil(tail * samples.length) - 1], samples[Math.ceil((1 - tail) * samples.length) - 1]];
 }
 
 export function compare(logs) {
   const rows = decode(logs);
+  const interval95 = interval(rows);
+  const byModel = map(models, (name) => match(rows.filter((r) => r.model === name)));
+  const topics = map(Object.keys(categories), (topic) => {
+    const group = rows.filter((r) => r.id[0] === topic);
+    return {
+      ...match(group), simultaneousInterval: interval(group, Object.keys(categories).length),
+      byModel: map(models, (name) => match(group.filter((r) => r.model === name))),
+    };
+  });
+  const improved = (group) => Object.values(group).every((r) => r.difference > 0);
   return {
-    ...match(rows), interval95: interval(rows), questions: ids.length,
-    models: map(models, (name) => match(rows.filter((r) => r.model === name))),
+    ...match(rows), interval95, questions: ids.length, models: byModel, topics,
+    acrossBoard: improved(topics) && improved(byModel) && interval95[0] > 0,
+    positiveAllAdjustedIntervals: Object.values(topics).every((r) => r.simultaneousInterval[0] > 0),
+    positiveAllModelTopics: Object.values(topics).every((r) => improved(r.byModel)),
     structured: match(rows.filter((r) => r.structured)),
-    judgment: match(rows.filter((r) => !r.structured)),
-    topics: map(Object.keys(categories), (topic) => match(rows.filter((r) => r.id[0] === topic))),
-    protocolHash, keyHash: digest(key), logs: map(models, (name) => digest(logs[name])),
+    language: match(rows.filter((r) => !r.structured)),
+    textBatchMs: logs.text.ms,
+    protocolHash, keyHash: digest(key), logs: map([...models, 'text'], (name) => digest(logs[name])),
   };
 }
 
 const pct = (n) => `${(100 * n).toFixed(2)}%`;
 const pp = (n) => (n > 0 ? '+' : '') + n.toFixed(2);
 export function summary(result) {
-  return `Without skill: ${pct(result.without.accuracy)}\nWith skill:    ${pct(result.with.accuracy)}\nChange: ${pp(result.difference)} percentage points (95% paired interval ${result.interval95.map(pp).join(' to ')})`;
+  const wins = Object.values(result.topics).filter((r) => r.difference > 0).length;
+  return `Without skill: ${pct(result.without.accuracy)}\nWith skill:    ${pct(result.with.accuracy)}\nChange: ${pp(result.difference)} percentage points (95% paired interval ${result.interval95.map(pp).join(' to ')})\nImproved areas: ${wins}/${Object.keys(result.topics).length}`;
 }
 
 function markdown(r) {
@@ -115,19 +131,23 @@ function markdown(r) {
   return [
     '# Without skill vs. with skill', '',
     summary(r).split('\n').map((s) => `**${s.trim().replace(/: +/, ': ')}**`).join('\n\n'), '',
-    '120 fictional questions, two local models, both option orders. The skill condition includes its actual local inspection results on 80 structured records. The remaining 40 use the entry instructions alone. [Method](README.md) · [Pre-run plan](PLAN.md)', '',
+    '140 fictional questions, two local models, both option orders. The skill condition includes the actual inspector for 100 structured records and the optional local text advisor on 40 prose questions. [Method](README.md) · [Pre-run plan](PLAN.md)', '',
     '| Accuracy | Without skill | With skill | Change (points) |', '|---|---:|---:|---:|',
-    line('All questions', r), line('Structured records (80)', r.structured), line('Judgment only (40)', r.judgment),
+    line('All questions', r), line('Structured records (100)', r.structured), line('Claims and wording (40)', r.language),
     ...models.map((m) => line(weights[m].name, r.models[m])), '',
-    '| Task | Without skill | With skill | Change (points) |', '|---|---:|---:|---:|',
-    ...Object.keys(categories).map((k) => line(categories[k], r.topics[k])), '',
+    '| Task | Without skill | With skill | Change (points) | Adjusted interval |', '|---|---:|---:|---:|---:|',
+    ...Object.keys(categories).map((k) => `${line(categories[k], r.topics[k])} ${r.topics[k].simultaneousInterval.map(pp).join(' to ')} |`), '',
+    `Predeclared across-the-board test: **${r.acrossBoard ? 'met' : 'not met'}**. All seven adjusted lower bounds above zero: **${r.positiveAllAdjustedIntervals ? 'yes' : 'no'}**. Higher observed accuracy on every individual model–task pair: **${r.positiveAllModelTopics ? 'yes' : 'no'}**.`, '',
+    '| Change by task (points) | Qwen | SmolLM2 |', '|---|---:|---:|',
+    ...Object.keys(categories).map((k) => `| ${categories[k]} | ${models.map((m) => pp(r.topics[k].byModel[m].difference)).join(' | ')} |`), '',
     '| Accounting | Without skill | With skill |', '|---|---:|---:|',
     metric('Correct choices', (x) => `${x.correct}/${x.trials}`), metric('Invalid choices', (x) => x.invalid),
     metric('Mean input tokens', (x) => x.meanInput.toFixed(1)), metric('Cached input tokens (total)', (x) => x.cached),
     metric('Output tokens (total)', (x) => x.output), metric('Median local request, ms', (x) => x.medianMs.toFixed(1)), '',
-    'The interval resamples whole questions, not individual model responses. Task and model breakdowns are descriptive. Timing includes in-process inspection and uses prefix caching. This is not a global ranking or a test of autonomous tool selection.', '',
+    `Local text batch: ${r.textBatchMs} ms once, outside the individual request timings.`, '',
+    'Intervals resample whole questions with the same two models; topic intervals adjust for seven comparisons. Timing includes in-process diagnostics and uses prefix caching. This is not a global ranking or a test of autonomous tool selection.', '',
     `Protocol digest: \`${r.protocolHash}\``, '', `Key digest: \`${r.keyHash}\``, '',
-    ...models.flatMap((name) => [`${name} log digest: \`${r.logs[name]}\``, '']),
+    ...Object.keys(r.logs).flatMap((name) => [`${name} log digest: \`${r.logs[name]}\``, '']),
   ].join('\n');
 }
 
@@ -139,7 +159,7 @@ if (isMain(import.meta.url)) {
       throw Error('Usage: node benchmark/compare.mjs [logs-folder] [--json | --markdown | --check | --csv]');
     }
     const folder = args.find((v) => !v.startsWith('--')) ?? path.join(base, 'runs');
-    const logs = map(models, (m) => JSON.parse(fs.readFileSync(path.join(folder, `${m}.json`), 'utf8')));
+    const logs = map([...models, 'text'], (m) => JSON.parse(fs.readFileSync(path.join(folder, `${m}.json`), 'utf8')));
     const result = compare(logs);
     if (flags[0] === '--check') {
       requireData(markdown(result) === fs.readFileSync(path.join(base, 'RESULTS.md'), 'utf8').replace(/\r\n/g, '\n'), 'Saved comparison does not match the logs.');
