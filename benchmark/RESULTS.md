@@ -1,5 +1,9 @@
 # Measured benchmark results
 
+For the comparison of **no skill versus the published entry prompt and a compact candidate**, see the [paired model measurements](paired/RESULTS.md). The software checks below are separate from that experiment.
+
+## CLI benchmark
+
 Local run, 2026-12-13, Windows x64 with Node 24.13.1. No external model calls.
 
 | Test | Before fixes (v3.0.0) | After fixes (v3.1.0) |

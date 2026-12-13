@@ -16,7 +16,7 @@ It works with any agent that supports the `SKILL.md` format: Kiro, Claude Code, 
 - **Checks:** CVSS, required sections and placeholders, redaction, recorded evidence hashes, state consistency and duplicate causes.
 - **Independent review:** the same `bb.workspace/2` and `bb.packet/2` formats as the offline desk. Every citation and the report receive a signed vote.
 - **Frozen content:** a complete file-set digest, a destination-bound approval digest and a private delivery record. Follow-up changes do not invalidate the report.
-- **Evaluation:** a [22-scenario CLI benchmark and 30-case reviewer exercise](benchmark/README.md), plus a separate six-claim replay. [Measured results](benchmark/RESULTS.md).
+- **Evaluation:** a [paired study of 120 questions with and without the entry prompt](benchmark/paired/RESULTS.md), a [22-scenario CLI benchmark and 30-case reviewer exercise](benchmark/README.md), plus a separate six-claim replay.
 
 ## Try it offline
 
@@ -196,7 +196,8 @@ Checks establish document integrity. A reviewer still needs to judge the evidenc
 
 ```bash
 node tests/regressions.mjs
-node --test tests/benchmark.test.mjs BuggsBounty-Review-v2/tests/review.test.cjs
+node --test tests/benchmark.test.mjs tests/paired.test.mjs BuggsBounty-Review-v2/tests/review.test.cjs
+node benchmark/paired/compare.mjs --check    # recompute the comparison from saved model choices
 node benchmark/workflow.mjs                  # new CLI run, also in the standalone ZIP
 node BuggsBounty-Review-v2/benchmark/run.cjs  # replay of saved advice
 node benchmark/prepare.mjs packet.json       # share only this packet with a fresh reviewer
