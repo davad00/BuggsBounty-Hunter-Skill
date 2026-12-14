@@ -162,6 +162,18 @@ Recompute the comparison from the source checkout without downloading models:
 node benchmark/compare.mjs
 ```
 
+### Amazon Ergo through Kiro CLI
+
+The same 140 questions, key and scoring, run with Amazon Ergo instead of the local models. Ergo already scored 100% in six areas without the skill, so the benchmark cannot show a larger gain for it.
+
+| Task | Without skill | With skill |
+|---|---:|---:|
+| Overall (280 choices) | 98.57% | **100.00%** |
+| CVSS calculation | 90.00% | **100.00%** |
+| Other six areas | 100.00% | 100.00% |
+
+The overall change is +1.43 points, with a 95% interval of 0.00 to 3.21. This does not meet the pre-run rule, which requires a positive lower bound and improvement in every area. Effort level could not be set for Ergo, so the model default ran. [Details and reproduction](benchmark/ab/ergo/README.md)
+
 ## Work with your own records
 
 | Task | Guide |
