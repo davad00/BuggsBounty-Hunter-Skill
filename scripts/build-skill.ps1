@@ -55,7 +55,7 @@ try {
             }
         } finally { $archive.Dispose() }
     } finally { $stream.Dispose() }
-    [IO.File]::Move($temp, $output)
+    Move-Item -LiteralPath $temp -Destination $output -Force
     Write-Output "Created $output ($($files.Count) files)"
     Write-Output "SHA-256: $((Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash)"
 } finally {

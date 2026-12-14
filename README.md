@@ -111,7 +111,7 @@ Use the local reference library to compare a draft with published reports, find 
 
 ### Download and index
 
-From the repository root, choose one command. Full setup needs Node.js, `tar`, internet access and about 100 MB of downloads.
+From the repository root, choose one command. Full setup needs Node.js, `tar`, internet access and about 73 MB of downloads.
 
 ```sh
 node scripts/setup-data.mjs                  # Both datasets
