@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { HELD_OUT, buildCases } from '../benchmark/agent/cases.mjs';
+import { HELD_OUT, HELD_OUT_V1, buildCases } from '../benchmark/agent/cases.mjs';
 import { csvRows, goldResponse, pairedInterval, scoreCase, scoreRuns, selfTest, validateBank } from '../benchmark/agent/score.mjs';
 import { parseArgs, promptFor } from '../benchmark/agent/run.mjs';
 
@@ -15,7 +15,7 @@ const verdictOnly = (verdict) => (c) => c.expect.kind !== 'review' ? { response:
 
 test('case bank is balanced, new, split into dev and held-out, and every expectation resolves in its own files', () => {
   assert.deepEqual(validateBank(cases), []);
-  assert.equal(cases.length, 65);
+  assert.equal(cases.length, 69);
   assert.equal(new Set(cases.map((c) => c.category)).size, 9);
   assert.equal(new Set(cases.map((c) => c.id)).size, cases.length);
   // None of the content may come from the 140 published questions.
@@ -34,12 +34,20 @@ test('case bank is balanced, new, split into dev and held-out, and every expecta
 
 test('the held-out split is fixed, complete and was never part of run 1', () => {
   const ids = new Set(cases.map((c) => c.id));
-  assert.equal(HELD_OUT.size, 19);
+  assert.equal(HELD_OUT.size, 20);
+  assert.equal(HELD_OUT_V1.size, 19);
+  for (const id of ['D07', 'F06', 'F07']) {
+    assert.ok(HELD_OUT_V1.has(id) && !HELD_OUT.has(id), `${id} was held out for run 2 and must now be dev`);
+  }
+  for (const id of ['D08', 'D09', 'F08', 'F09']) assert.ok(HELD_OUT.has(id) && !HELD_OUT_V1.has(id), `${id} must be new held-out`);
   for (const id of HELD_OUT) assert.ok(ids.has(id), `held-out case ${id} does not exist`);
-  assert.equal(cases.filter((c) => !HELD_OUT.has(c.id)).length, 46);
+  assert.equal(cases.filter((c) => !HELD_OUT.has(c.id)).length, 49);
   const run1 = fs.readFileSync(new URL('../benchmark/agent/results/ergo-run1.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const seen = new Set(run1.map((r) => (r.id === 'I04' ? 'I06' : r.id)));
   assert.equal(seen.size, 46);
+  const run2 = new Set(fs.readFileSync(new URL('../benchmark/agent/results/ergo-run2.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l).id));
+  assert.equal(run2.size, 65);
+  for (const id of HELD_OUT) assert.ok(!run2.has(id) || HELD_OUT_V1.has(id), `${id} is held out now but a previous run already saw it`);
   for (const id of HELD_OUT) assert.ok(!seen.has(id), `${id} was already seen in run 1`);
   for (const id of seen) assert.ok(!HELD_OUT.has(id), `${id} from run 1 must be a dev case`);
   const covered = new Set(cases.filter((c) => HELD_OUT.has(c.id)).map((c) => c.category));
@@ -49,7 +57,7 @@ test('the held-out split is fixed, complete and was never part of run 1', () => 
 test('typed-record expectations come from the real inspector', () => {
   const fix = cases.filter((c) => c.category === 'fix').map((c) => [c.expect.derived, c.expect.verdict[0]]);
   assert.deepEqual(fix, [['supported', 'Supported'], ['limited', 'Partially supported'], ['still_observed', 'Contradicted'],
-    ['inconclusive', 'Insufficient evidence'], ['inconclusive', 'Insufficient evidence'], ['inconclusive', 'Insufficient evidence'], ['inconclusive', 'Insufficient evidence']]);
+    ['inconclusive', 'Insufficient evidence'], ['inconclusive', 'Insufficient evidence'], ['inconclusive', 'Insufficient evidence'], ['inconclusive', 'Insufficient evidence'], ['inconclusive', 'Insufficient evidence'], ['inconclusive', 'Insufficient evidence']]);
   assert.equal(byId.get('G01').expect.verdict[0], 'Supported');
   assert.equal(byId.get('G02').expect.verdict[0], 'Contradicted');
   assert.equal(byId.get('G05').expect.verdict[0], 'Supported');

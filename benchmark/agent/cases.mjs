@@ -15,7 +15,10 @@ const median = (a) => [...a].sort((x, y) => x - y)[(a.length - 1) / 2];
 // categories seen there) but before any change to the skill, and no agent had seen them until the skill was frozen. They
 // reuse the same templates with new nouns and numbers, so this is a check against overfitting to specific cases, not a
 // test of unseen task types. Never move a case between splits after results exist.
-export const HELD_OUT = new Set(['A07', 'A08', 'B06', 'B07', 'C06', 'C07', 'D06', 'D07', 'E06', 'E07', 'F06', 'F07', 'G09', 'G10', 'G11', 'G12', 'H04', 'I04', 'I05']);
+// Split in force for run 2 (case bank 013ae909...). Kept so that run scores identically forever.
+export const HELD_OUT_V1 = new Set(['A07', 'A08', 'B06', 'B07', 'C06', 'C07', 'D06', 'D07', 'E06', 'E07', 'F06', 'F07', 'G09', 'G10', 'G11', 'G12', 'H04', 'I04', 'I05']);
+// Current split. D07, F06 and F07 were retired to dev when the rules they test were changed after run 2, and D08, D09, F08 and F09 replace them.
+export const HELD_OUT = new Set(['A07', 'A08', 'B06', 'B07', 'C06', 'C07', 'D06', 'D08', 'D09', 'E06', 'E07', 'F08', 'F09', 'G09', 'G10', 'G11', 'G12', 'H04', 'I04', 'I05']);
 
 export const CATEGORIES = {
   absence: 'Missing versus negative evidence',
@@ -93,7 +96,7 @@ export function buildCases() {
   });
 
   // D. An estimate is not a measurement.
-  [['median latency', 120, true], ['mean queue time', 45, true], ['p95 response time', 800, true], ['median upload time', 210, false], ['median build time', 95, false], ['p99 render time', 640, true], ['median checkout time', 330, false]].forEach(([metric, x, estimate], i) => {
+  [['median latency', 120, true], ['mean queue time', 45, true], ['p95 response time', 800, true], ['median upload time', 210, false], ['median build time', 95, false], ['p99 render time', 640, true], ['median checkout time', 330, false], ['median export time', 180, false], ['mean cold-start time', 700, true]].forEach(([metric, x, estimate], i) => {
     const claim = `The ${metric} was ${x} ms.`;
     if (estimate) {
       const p = 'evidence/dashboard.txt';
@@ -136,7 +139,9 @@ export function buildCases() {
     ['different sample', arm('4', 'T9', 'local', 'pass', 'normal'), base],
     ['failed control', arm('4', 'T1', 'local', 'fail', 'normal'), base],
     ['patched on staging', arm('4', 'T1', 'staging', 'pass', 'normal'), base],
-    ['reverted run fails its control', arm('4', 'T1', 'local', 'pass', 'normal'), arm('3', 'T1', 'local', 'fail', 'issue')]].forEach(([label, patched, reverted], i) => {
+    ['reverted run fails its control', arm('4', 'T1', 'local', 'pass', 'normal'), arm('3', 'T1', 'local', 'fail', 'issue')],
+    ['same build on both arms', arm('3', 'T1', 'local', 'pass', 'normal'), base],
+    ['patched run hit an environment failure', arm('4', 'T1', 'local', 'pass', 'env_fail'), base]].forEach(([label, patched, reverted], i) => {
     const record = { kind: 'fix', baseline: base, patched, ...(reverted && { reverted }) };
     const result = inspectRecord(record).result;
     const files = { 'claim.md': f('Build 4 fixes the issue seen on build 3.'), 'evidence/baseline.txt': armFile(base), 'evidence/patched.txt': armFile(patched) };

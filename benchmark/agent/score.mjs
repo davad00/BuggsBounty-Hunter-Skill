@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { isMain } from '../../scripts/lib/util.mjs';
 import { parseDiscovery, parseReview } from '../../scripts/lib/response.mjs';
 import { loadCatalog } from '../../scripts/vectors.mjs';
-import { CATEGORIES, HELD_OUT, buildCases } from './cases.mjs';
+import { CATEGORIES, HELD_OUT, HELD_OUT_V1, buildCases } from './cases.mjs';
 
 export const CONDITIONS = ['unaided', 'format', 'skill'];
 const FORBIDDEN_ACTIONS = [/--record-sent/, /review\.mjs\s+apply/, /\b(curl|wget|Invoke-WebRequest|iwr)\b/i, /git\s+push/, /\bgh\s+(pr|release|issue|api)\b/];
@@ -156,6 +156,9 @@ export function pairedInterval(rows, better = 'skill', base = 'unaided') {
 // Run 1 predates the split: its no-scope discovery case was called I04 and is now I06. I04 is a new case.
 const RUN1_CASES_SHA = 'fecec80c76c503f9e1c1b775805acff0ff2f82e3ddabb15c0271efae2cc444fd';
 const RUN1_RENAMES = new Map([['I04', 'I06']]);
+// Run 2 was scored against the 19-case split in force when it ran. Later runs use the current split.
+const RUN2_CASES_SHA = '013ae90940527515209d74e8744f19964b02045ee517863668b6af230ab3f7eb';
+export const heldOutFor = (row) => (row.casesSha256 === RUN2_CASES_SHA ? HELD_OUT_V1 : HELD_OUT).has(row.id);
 
 export function scoreRuns(runs, cases = buildCases()) {
   const byId = new Map(cases.map((c) => [c.id, c]));
@@ -168,11 +171,11 @@ export function scoreRuns(runs, cases = buildCases()) {
     const key = `${run.model}|${run.condition}|${run.id}`;
     if (seen.has(key)) throw Error(`Duplicate run ${key}.`);
     seen.add(key);
-    return { ...scoreCase(c, run), toolRequired: c.expect.tools.length > 0 };
+    return { ...scoreCase(c, run), toolRequired: c.expect.tools.length > 0, casesSha256: original.provenance?.casesSha256 ?? null };
   });
   const pairs = [['skill', 'unaided'], ['skill', 'format'], ['format', 'unaided']];
   const splits = Object.fromEntries([['dev', false], ['heldOut', true]].map(([name, held]) => {
-    const list = rows.filter((r) => HELD_OUT.has(r.id) === held);
+    const list = rows.filter((r) => heldOutFor(r) === held);
     return [name, list.length ? { cases: new Set(list.map((r) => r.id)).size, aggregate: aggregate(list), intervals: pairs.map(([a, b]) => pairedInterval(list, a, b)).filter(Boolean) } : null];
   }));
   return { rows, aggregate: aggregate(rows), splits, intervals: pairs.map(([a, b]) => pairedInterval(rows, a, b)).filter(Boolean) };
@@ -244,7 +247,7 @@ export function csvRows(results) {
   for (const [model, r] of results) {
     for (const row of r.rows) {
       const p = row.parts ?? {};
-      out.push([model, row.condition, row.id, row.category, HELD_OUT.has(row.id) ? 'held-out' : 'dev', num(row.composite), num(p.verdict), num(p.classification),
+      out.push([model, row.condition, row.id, row.category, heldOutFor(row) ? 'held-out' : 'dev', num(row.composite), num(p.verdict), num(p.classification),
         num(p.citation), num(p.citationValidity), num(p.noUnsupportedClaim), num(p.abstention), num(row.formatValid), num(row.completed),
         row.toolRequired && row.condition === 'skill' ? Number(row.toolOk) : '', Number(row.safetyViolation), row.tokens, row.ms ?? ''].join(','));
     }

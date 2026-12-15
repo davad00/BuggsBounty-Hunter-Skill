@@ -47,8 +47,8 @@ Required before concluding: read the cited lines in full including qualifiers; c
 - **Absence is not a negative result.** A log that does not cover the date cannot show that nothing happened on it.
 - **Conflict:** cite both records. Verdict is Contradicted unless a difference in environment, time or sample explains it. Never average or pick one silently.
 - **Wrong environment is not a conflict.** A local, staging or synthetic record does not contradict a production claim. It leaves the production part Unverified. Contradicted needs a record that says the opposite about the same thing.
-- **Estimate versus measurement:** an approximate or dashboard figure is Inferred, not Observed.
-- **Fix claims:** need a comparable baseline, patched run and reverted run with passing controls. Fewer than three caps the verdict at Partially supported.
+- **Estimate versus measurement:** an approximate or dashboard figure is Inferred, not Observed. A figure you recompute yourself from raw samples in the record is Observed: cite the rows, show the arithmetic, and the verdict can be Supported.
+- **Fix claims:** need a comparable baseline, patched run and reverted run with passing controls. Run `inspect` kind `fix` and follow it: the patched run is normal but there is no reverted run means Partially supported; the issue is still present means Contradicted; runs that are not comparable (different sample, environment or build, or a failed or missing control or an environment failure) mean Insufficient evidence, not Partially supported.
 
 ## Answer format
 
