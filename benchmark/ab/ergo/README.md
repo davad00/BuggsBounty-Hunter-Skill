@@ -18,6 +18,7 @@ Full per-topic scores: [results/ergo-score.md](results/ergo-score.md). Raw answe
 
 - **Effort level.** Ergo in Kiro CLI offers no effort settings, so the model default ran.
 - **Prompt wrapper.** Kiro is a chat agent, not a raw completion model. Each call sent the same system and task text as plain messages, with one added line in both conditions: "Do not use any tools or read any files." Kiro adds its own system prompt, which the local runs did not have.
+- **Historical limitation.** The saved stderr for unaided `S20` in round 0 shows a tool writing and removing a temporary calculation script. The published score includes that answer. The [three-way benchmark](../../tools/README.md) scores detected extra tool activity as invalid.
 - **Sandboxing.** Each call ran in an empty temporary directory, so no workspace files were visible to the model.
 - **Text advisor.** The 40 prose cases reused the saved scores in `benchmark/ab/runs/text.json`. The protocol hash matched, so the advisor did not run again.
 - **Scorer.** `score.mjs` reimplements the repo's `compare.mjs`, because that script requires both local models. It uses the same key, option mapping and seeded bootstrap. Its intervals may differ slightly from `compare.mjs`.

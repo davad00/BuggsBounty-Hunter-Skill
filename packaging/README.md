@@ -13,6 +13,17 @@ Read the generated `REPORT.md` beside its source exhibit. The example is a ficti
 
 For a single record, run `node scripts/finding.mjs inspect record.json`. See the [inspection examples](references/inspection.md) for citation matching, CVSS, duplicate references, fix evidence and chronology. CVSS 3.1 base and 4.0 scores are computed locally. The bundled FIRST calculator's [BSD license](scripts/lib/first/LICENSE) is included.
 
+### Offline attack-vector discovery
+
+Generate scoped, evidence-gated hypotheses from the 1,250-item catalog. The planner does not send network traffic.
+
+```sh
+node scripts/vectors.mjs search "tenant graphql"
+node scripts/vectors.mjs plan --scope "local lab policy" --environment local --features object-ids,multi-tenant,graphql --limit 25
+```
+
+Read `references/attack-vector-discovery.md` for the discovery loop and `references/attack-vectors.md` for the full itemized list. Candidates require scope, reachability, a control and evidence before they become findings.
+
 ### Optional claim and wording advice
 
 The core checks require only Node.js. For English text comparisons, use `node scripts/setup-semantic.mjs` once with `uv` and internet access to install a separate CPU model and its Python environment. Then run `node scripts/finding.mjs advise ../bb-example` to inspect the claims in the example. [Setup, inputs and limitations](references/inspection.md#optional-text-advice). The advisor does not update or sign a finding.

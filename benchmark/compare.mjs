@@ -70,7 +70,7 @@ function match(rows) {
 }
 
 // Resample questions, preserving the number in each topic and pairing all models and both orders.
-function interval(rows, comparisons = 1) {
+export function interval(rows, comparisons = 1) {
   const subset = [...new Set(rows.map((r) => r.id))];
   const scores = map(subset, () => 0);
   for (const row of rows) scores[row.id] += (row.condition === 'with' ? 1 : -1) * row.correct;
