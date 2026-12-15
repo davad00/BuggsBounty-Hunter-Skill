@@ -196,6 +196,29 @@ Run the tool checks directly without a model:
 node benchmark/tools/score.mjs --check
 ```
 
+The `skill` condition in both benchmarks above uses a frozen copy of the v3.4.0 entry file ([snapshots](benchmark/snapshots/README.md)), so the published scores stay reproducible while `SKILL.md` improves.
+
+### Agent benchmark: a real agent, not a pre-selected tool
+
+The [agent benchmark](benchmark/agent/README.md) runs Amazon Ergo as an agent on 65 fictional evidence folders (19 held out) and scores what it did and wrote: verdict, classification, citations, unsupported claims, abstention, tool selection (audited from the tools, not from the answer), safety and cost. Three conditions separate the skill from the answer format.
+
+| Ergo, 65 cases | Unaided | Format only | Skill |
+|---|---:|---:|---:|
+| Composite | 32.1% | 90.8% | **92.9%** |
+| Attack-vector discovery | 33.3% | 46.7% | **78.2%** |
+| Verdict accuracy | 0.0% | **84.7%** | 81.4% |
+
+Most of the gap over an unaided agent is the answer format. The skill's extra gain over format-only is **+2.1 points (95% interval −1.4 to +6.2), not statistically clear**. The clearest gain is discovery. Verdict accuracy did not improve, and one real gap in the skill is documented. Read the [full results](benchmark/agent/RESULTS.md), including what is still wrong.
+
+```sh
+node benchmark/agent/score.mjs --check
+node benchmark/agent/score.mjs benchmark/agent/results/ergo-run2.jsonl
+```
+
+## Standard answer format
+
+`SKILL.md` routes a request to the right check and asks for one fixed layout: Verdict, an Evidence table (claim, one-word classification, `path:line`), Limitations and Checks. See the [response format](references/response-format.md), and check a draft with `node scripts/check-response.mjs <file.md>`.
+
 ## Work with your own records
 
 | Task | Guide |
@@ -251,6 +274,7 @@ node --test tests/*.test.mjs review-desk/tests/review.test.cjs
 node benchmark/workflow.mjs
 node benchmark/compare.mjs --check
 node benchmark/tools/score.mjs --check
+node benchmark/agent/score.mjs --check
 node scripts/build-vector-catalog.mjs --check
 ```
 

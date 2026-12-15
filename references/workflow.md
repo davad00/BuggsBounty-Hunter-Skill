@@ -37,4 +37,4 @@ For writable work, checkpoint at a claim or state change, blocker, review, or in
 node scripts/session.mjs checkpoint <dir> claim --mode REVIEW --done "Checked C1" --next "Resolve C2"
 ```
 
-Lead with the strongest supported conclusion. Cite it as `path:lines`, then give the limit and next action. For a folder include ID, revision, mode, changed files and named status fields. Identify skipped checks as **not run**. Never combine lint flags into proof of truth. See the [state model](state-model.md) only when needed.
+Answer in the fixed layout in [response format](response-format.md) and check a draft with `node scripts/check-response.mjs <file.md>`. Lead with the strongest supported conclusion. Cite it as `path:lines`, then give the limit and next action. For a folder include ID, revision, mode, changed files and named status fields. Identify skipped checks as **not run**. Never combine lint flags into proof of truth. See the [state model](state-model.md) only when needed.

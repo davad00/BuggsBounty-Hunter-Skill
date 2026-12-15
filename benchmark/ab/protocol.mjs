@@ -10,7 +10,9 @@ export const weights = {
   smollm: { name: 'SmolLM2-1.7B-Instruct Q4_K_M', sha256: 'decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33' },
 };
 export const generation = { temperature: 0, seed: 33471, n_predict: 1, grammar: 'root ::= [AB]', cache_prompt: true, id_slot: 0 };
-export const skill = fs.readFileSync(new URL('../../SKILL.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n').trim();
+// The published logs were produced with this exact entry file. It is frozen so the live SKILL.md can
+// improve without invalidating the recorded runs. See benchmark/snapshots/README.md.
+export const skill = fs.readFileSync(new URL('../snapshots/v3.4.0/SKILL.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n').trim();
 const raw = JSON.parse(fs.readFileSync(new URL('cases.json', import.meta.url), 'utf8'));
 const instruction = 'Review the fictional record. Choose the best-supported answer. Respond with exactly one letter, A or B.';
 const pair = ([project, causeRef, fixRef, title]) => ({ project, causeRef, fixRef, title });

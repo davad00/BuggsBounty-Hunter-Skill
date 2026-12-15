@@ -1,4 +1,4 @@
-﻿# Tools library
+# Tools library
 
 Curated by task. Use only against in-scope targets and within program rate limits. A fuller, auto-extracted list (467 repos with descriptions) is in `data/tools-from-dataset.md`; search it with `node scripts/search-dataset.mjs tools "<keyword>"`. Verify each project's maintenance status and license before relying on it.
 
@@ -12,7 +12,7 @@ node scripts/vectors.mjs search "redirect loop"
 node scripts/vectors.mjs plan --scope "local lab policy" --environment local --features object-ids,graphql
 ```
 
-The planner never sends traffic. Record scope and reachability before an active tool, and treat every result as a lead until a control and evidence confirm it. For new techniques, use the differential, anomaly, metamorphic and gadget loops in the discovery guide.
+Check a written answer's structure with `node scripts/check-response.mjs` (see [response format](response-format.md)). The planner never sends traffic. Record scope and reachability before an active tool, and treat every result as a lead until a control and evidence confirm it. For new techniques, use the differential, anomaly, metamorphic and gadget loops in the discovery guide.
 
 ## Proxy and manual testing
 | Tool | Use |

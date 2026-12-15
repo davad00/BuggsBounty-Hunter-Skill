@@ -41,7 +41,7 @@ Each condition has 560 decisions per model: 280 review and 280 companion decisio
 | Ergo review | 97.14% | 98.21% | **99.64%** | +1.43 pp |
 | Ergo companion | 64.29% | 66.43% | **97.50%** | +31.07 pp |
 
-The `skill` condition here is `SKILL.md` only. It is not interchangeable with the historical `with` condition, which also included the inspector. The `tools` condition adds those observations.
+The `skill` condition here is the frozen v3.4.0 `SKILL.md` only ([snapshot](../snapshots/README.md)). The live entry file has since been rewritten; the [agent benchmark](../agent/RESULTS.md) measures that one. It is not interchangeable with the historical `with` condition, which also included the inspector. The `tools` condition adds those observations.
 
 ## Vector-catalog subset
 
