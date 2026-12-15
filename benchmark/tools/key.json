@@ -1,0 +1,18 @@
+{
+  "vectors.inventory": "YNYNYNYNYN",
+  "vectors.sources": "YNNYYNYNYN",
+  "vectors.validate": "NYNYNYYNNY",
+  "vectors.scope": "NYNYNYNYNY",
+  "search-dataset": "YNYNNY",
+  "search-h1": "YNYNNY",
+  "scan-secrets": "YNNYYNYNYN",
+  "proof-gate": "NYNYNYNYNY",
+  "evidence": "YNNYNYNYNY",
+  "lint-finding": "NYNYNYNYNY",
+  "review": "YNYNYN",
+  "session": "YNYNYNYNYN",
+  "check-submission": "YNNYNYNYNY",
+  "finding.status": "YNYNNY",
+  "check-roots": "YNNYNYNY",
+  "migrate-finding": "YNNYYNYN"
+}

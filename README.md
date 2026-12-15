@@ -100,6 +100,18 @@ Try asking your agent:
 
 > Review these redacted records. Cite the exact lines behind each claim, identify conflicting evidence, and suggest the narrowest wording the evidence supports.
 
+## Attack-vector discovery
+
+The skill includes an offline discovery system for authorized research: a **1,250-item catalog** of attack-vector hypotheses across 25 families, plus a mechanism for generating target-specific candidates and new variants. Each item has preconditions, a safe check, positive signal, control, kill condition and source references. Entries are hypotheses, not pre-validated findings or permission to test.
+
+```sh
+node scripts/vectors.mjs stats
+node scripts/vectors.mjs search "tenant graphql"
+node scripts/vectors.mjs plan --scope "local lab policy" --environment local --features object-ids,multi-tenant,graphql --limit 25
+```
+
+Read [the discovery mechanism](references/attack-vector-discovery.md), [the full itemized catalog](references/attack-vectors.md) and [the 44-source research register](references/attack-vector-sources.md). The planner never contacts a target. Promote a candidate only after scope, reachability, a discriminating control and recorded evidence.
+
 ## Optional datasets
 
 Use the local reference library to compare a draft with published reports, find related writeups and check for prior disclosures. These tools are in the **full repository**, not the standalone ZIP. If you installed via Vercel Skills, use `npx skills list` to locate the folder containing `scripts/setup-data.mjs`.
@@ -174,6 +186,16 @@ The same 140 questions, key and scoring, run with Amazon Ergo instead of the loc
 
 The overall change is +1.43 points, with a 95% interval of 0.00 to 3.21. This does not meet the pre-run rule, which requires a positive lower bound and improvement in every area. Effort level could not be set for Ergo, so the model default ran. [Details and reproduction](benchmark/ab/ergo/README.md)
 
+### Three-way benchmark: model, skill, skill + tools
+
+The [extended benchmark](benchmark/tools/README.md) pairs each of the 140 original questions with a separately scored offline tool question. It compares **unaided**, **SKILL.md only**, and **SKILL.md plus tool results** for Qwen, SmolLM2 and Amazon Ergo. It reports the original review score, tool questions, the 40-question vector subset and the combined score separately. The historical results above predate this comparison. [Local and Ergo results](benchmark/tools/RESULTS.md) are available.
+
+Run the tool checks directly without a model:
+
+```sh
+node benchmark/tools/score.mjs --check
+```
+
 ## Work with your own records
 
 | Task | Guide |
@@ -228,6 +250,8 @@ node tests/regressions.mjs
 node --test tests/*.test.mjs review-desk/tests/review.test.cjs
 node benchmark/workflow.mjs
 node benchmark/compare.mjs --check
+node benchmark/tools/score.mjs --check
+node scripts/build-vector-catalog.mjs --check
 ```
 
 Build the standalone ZIP with `./scripts/build-skill.ps1` in PowerShell. [Release notes and checksums](https://github.com/davad00/BuggsBounty-Hunter-Skill/releases/latest) are published with the download.

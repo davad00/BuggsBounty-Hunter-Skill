@@ -2,6 +2,18 @@
 
 Curated by task. Use only against in-scope targets and within program rate limits. A fuller, auto-extracted list (467 repos with descriptions) is in `data/tools-from-dataset.md`; search it with `node scripts/search-dataset.mjs tools "<keyword>"`. Verify each project's maintenance status and license before relying on it.
 
+## Discovery and hypothesis generation
+
+Use the offline catalog before selecting any active tool. The [1,250-item catalog](attack-vectors.md) maps 250 mechanisms onto five context surfaces per family, and the [discovery guide](attack-vector-discovery.md) turns features and trust boundaries into controlled hypotheses.
+
+```sh
+node scripts/vectors.mjs families
+node scripts/vectors.mjs search "redirect loop"
+node scripts/vectors.mjs plan --scope "local lab policy" --environment local --features object-ids,graphql
+```
+
+The planner never sends traffic. Record scope and reachability before an active tool, and treat every result as a lead until a control and evidence confirm it. For new techniques, use the differential, anomaly, metamorphic and gadget loops in the discovery guide.
+
 ## Proxy and manual testing
 | Tool | Use |
 |---|---|
