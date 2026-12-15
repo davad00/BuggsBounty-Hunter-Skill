@@ -28,7 +28,7 @@ Read `references/attack-vector-discovery.md` for the discovery loop and `referen
 
 The core checks require only Node.js. For English text comparisons, use `node scripts/setup-semantic.mjs` once with `uv` and internet access to install a separate CPU model and its Python environment. Then run `node scripts/finding.mjs advise ../bb-example` to inspect the claims in the example. [Setup, inputs and limitations](references/inspection.md#optional-text-advice). The advisor does not update or sign a finding.
 
-Run `node benchmark/workflow.mjs` to test the installed tools using temporary fictional records. See [without skill vs. with skill](https://github.com/davad00/BuggsBounty-Hunter-Skill/tree/v3.3.0/benchmark/ab) for the model comparison with text advice enabled.
+Run `node benchmark/workflow.mjs` to test the installed tools using temporary fictional records. See [without skill vs. with skill](https://github.com/davad00/BuggsBounty-Hunter-Skill/tree/v3.4.0/benchmark/ab) for the historical model comparison and [three-way tool benchmark](https://github.com/davad00/BuggsBounty-Hunter-Skill/blob/v3.4.0/benchmark/tools/RESULTS.md) for the skill/tool results.
 
 Example prompt:
 
