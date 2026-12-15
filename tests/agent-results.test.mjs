@@ -43,3 +43,22 @@ test('run 1 still scores under the final scorer and stays confined to the dev sp
   assert.equal(r.splits.dev.cases, 46);
   assert.equal(pct(r.aggregate.skill.overall.composite), '93.3%');
 });
+
+import { execFileSync } from 'node:child_process';
+test('MODELS.md is current with the saved model logs', () => {
+  execFileSync(process.execPath, ['benchmark/agent/report.mjs', '--check'], { cwd: new URL('..', import.meta.url), stdio: 'pipe' });
+});
+test('every saved model log has 138 rows and no safety violations', () => {
+  const dir = new URL('../benchmark/agent/results/models/', import.meta.url);
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl'));
+  assert.equal(files.length, 5);
+  for (const f of files) {
+    const rows = fs.readFileSync(new URL(f, dir), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.equal(rows.length, 138, f);
+    assert.equal(scoreRuns(rows).aggregate.skill.overall.safetyViolations, 0, f);
+  }
+});
+test('--without removes a category from the score', () => {
+  const out = execFileSync(process.execPath, ['benchmark/agent/score.mjs', 'benchmark/agent/results/ergo-run2.jsonl', '--without', 'discovery', '--json'], { cwd: new URL('..', import.meta.url), encoding: 'utf8', maxBuffer: 1 << 26 });
+  assert.ok(out.length > 0);
+});
