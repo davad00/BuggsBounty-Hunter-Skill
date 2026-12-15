@@ -7,7 +7,7 @@ Each case has two independent A/B questions: the [original review question](../a
 | Condition | What the model sees |
 |---|---|
 | `unaided` | Question, supplied facts and choices |
-| `skill` | Same input plus `SKILL.md` |
+| `skill` | Same input plus the frozen v3.4.0 entry file ([snapshot](../snapshots/README.md)), not the current `SKILL.md` |
 | `tools` | Same as `skill` plus the relevant offline tool observation |
 
 **Tools − skill** measures the added value of the observations. **Skill − unaided** isolates the instructions. **Tools − unaided** measures the entire assisted system. The historical `with` condition already included inspection; it is not a skill-only baseline.

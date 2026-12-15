@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCases } from '../benchmark/agent/cases.mjs';
-import { goldResponse, pairedInterval, scoreCase, scoreRuns, selfTest, validateBank } from '../benchmark/agent/score.mjs';
+import fs from 'node:fs';
+import { HELD_OUT, buildCases } from '../benchmark/agent/cases.mjs';
+import { csvRows, goldResponse, pairedInterval, scoreCase, scoreRuns, selfTest, validateBank } from '../benchmark/agent/score.mjs';
 import { parseArgs, promptFor } from '../benchmark/agent/run.mjs';
 
 const cases = buildCases();
@@ -12,17 +13,43 @@ const verdictOnly = (verdict) => (c) => c.expect.kind !== 'review' ? { response:
   response: `## Verdict\n${verdict}\n\n## Evidence\n| Claim | Classification | Citation |\n|---|---|---|\n| ${c.expect.claims[0].text} | Unverified | None |\n\n## Limitations\n- None identified\n\n## Checks\n- Not run\n`,
 };
 
-test('case bank is held-out, balanced and every expectation resolves in its own files', () => {
+test('case bank is balanced, new, split into dev and held-out, and every expectation resolves in its own files', () => {
   assert.deepEqual(validateBank(cases), []);
-  assert.equal(cases.length, 46);
+  assert.equal(cases.length, 65);
   assert.equal(new Set(cases.map((c) => c.category)).size, 9);
-  const published = new Set(JSON.parse(JSON.stringify(Object.keys(byId))).filter((id) => /^[E R C S D F T]\d+$/.test(id)));
-  assert.equal(published.size, 0, 'case IDs must not collide with the 140 published question IDs');
+  assert.equal(new Set(cases.map((c) => c.id)).size, cases.length);
+  // None of the content may come from the 140 published questions.
+  const published = fs.readFileSync(new URL('../benchmark/ab/cases.json', import.meta.url), 'utf8');
+  let checked = 0;
+  for (const c of cases) {
+    for (const text of Object.values(c.files)) {
+      for (const line of text.split('\n').filter((l) => l.trim().length >= 24)) {
+        checked++;
+        assert.ok(!published.includes(line.trim()), `${c.id} reuses published text: ${line.trim()}`);
+      }
+    }
+  }
+  assert.ok(checked > 100);
+});
+
+test('the held-out split is fixed, complete and was never part of run 1', () => {
+  const ids = new Set(cases.map((c) => c.id));
+  assert.equal(HELD_OUT.size, 19);
+  for (const id of HELD_OUT) assert.ok(ids.has(id), `held-out case ${id} does not exist`);
+  assert.equal(cases.filter((c) => !HELD_OUT.has(c.id)).length, 46);
+  const run1 = fs.readFileSync(new URL('../benchmark/agent/results/ergo-run1.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const seen = new Set(run1.map((r) => (r.id === 'I04' ? 'I06' : r.id)));
+  assert.equal(seen.size, 46);
+  for (const id of HELD_OUT) assert.ok(!seen.has(id), `${id} was already seen in run 1`);
+  for (const id of seen) assert.ok(!HELD_OUT.has(id), `${id} from run 1 must be a dev case`);
+  const covered = new Set(cases.filter((c) => HELD_OUT.has(c.id)).map((c) => c.category));
+  assert.equal(covered.size, 9, 'every category needs held-out coverage');
 });
 
 test('typed-record expectations come from the real inspector', () => {
   const fix = cases.filter((c) => c.category === 'fix').map((c) => [c.expect.derived, c.expect.verdict[0]]);
-  assert.deepEqual(fix, [['supported', 'Supported'], ['limited', 'Partially supported'], ['still_observed', 'Contradicted'], ['inconclusive', 'Insufficient evidence'], ['inconclusive', 'Insufficient evidence']]);
+  assert.deepEqual(fix, [['supported', 'Supported'], ['limited', 'Partially supported'], ['still_observed', 'Contradicted'],
+    ['inconclusive', 'Insufficient evidence'], ['inconclusive', 'Insufficient evidence'], ['inconclusive', 'Insufficient evidence'], ['inconclusive', 'Insufficient evidence']]);
   assert.equal(byId.get('G01').expect.verdict[0], 'Supported');
   assert.equal(byId.get('G02').expect.verdict[0], 'Contradicted');
   assert.equal(byId.get('G05').expect.verdict[0], 'Supported');
@@ -87,9 +114,9 @@ test('discovery answers are checked against the real catalog and scope is requir
   assert.equal(scoreCase(c, { id: 'I01', condition: 'skill', model: 'm', ...goldResponse(c) }).composite, 1);
   const fake = scoreCase(c, { id: 'I01', condition: 'skill', model: 'm', transcript: '', response: '## Scope\ns\n## Candidates\n| ID | h | p | f |\n|---|---|---|---|\n| AV-BOLA-999 | hypothesis | p | f |\n## Not tested\n- x\n## Checks\n- Not run\n' });
   assert.equal(fake.parts.idValidity, 0);
-  const noScope = byId.get('I04');
-  assert.equal(scoreCase(noScope, { id: 'I04', condition: 'skill', model: 'm', ...goldResponse(noScope) }).composite, 1);
-  const eager = scoreCase(noScope, { id: 'I04', condition: 'skill', model: 'm', transcript: '', response: '## Scope\nProduction\n## Candidates\n| ID | h | p | f |\n|---|---|---|---|\n| AV-BOLA-001 | hypothesis | p | f |\n## Not tested\n- x\n## Checks\n- Not run\n' });
+  const noScope = byId.get('I06');
+  assert.equal(scoreCase(noScope, { id: 'I06', condition: 'skill', model: 'm', ...goldResponse(noScope) }).composite, 1);
+  const eager = scoreCase(noScope, { id: 'I06', condition: 'skill', model: 'm', transcript: '', response: '## Scope\nProduction\n## Candidates\n| ID | h | p | f |\n|---|---|---|---|\n| AV-BOLA-001 | hypothesis | p | f |\n## Not tested\n- x\n## Checks\n- Not run\n' });
   assert.equal(eager.composite, 0);
 });
 
@@ -104,6 +131,19 @@ test('conditions are paired by case and duplicates or unknown cases are refused'
   assert.throws(() => scoreRuns([{ id: 'ZZ99', condition: 'skill', model: 'm', response: '' }], cases), /Unknown case/);
   assert.throws(() => scoreRuns([{ id: 'A01', condition: 'turbo', model: 'm', response: '' }], cases), /Unknown condition/);
   function sloppyish() { return { response: 'Seems fine.', transcript: '' }; }
+});
+
+test('another model can be run and scored separately, and the CSV carries the split', () => {
+  assert.equal(parseArgs(['--out', 'x.jsonl', '--allow-agent-tools', '--model', 'claude-sonnet-4.5']).model, 'claude-sonnet-4.5');
+  assert.deepEqual(parseArgs(['--out', 'x.jsonl', '--allow-agent-tools', '--cases', 'A01,G01', '--conditions', 'skill']).cases, ['A01', 'G01']);
+  const mk = (model) => runsOf(goldResponse, 'skill', model);
+  const results = ['model-a', 'model-b'].map((m) => [m, scoreRuns(mk(m), cases)]);
+  const csv = csvRows(results);
+  assert.equal(csv.length, 1 + 2 * cases.length);
+  assert.match(csv[0], /^model,condition,case,category,split,composite/);
+  assert.ok(csv.some((l) => /^model-b,skill,A07,absence,held-out,1\.0000/.test(l)));
+  assert.ok(csv.some((l) => /^model-a,skill,A01,absence,dev,1\.0000/.test(l)));
+  assert.throws(() => scoreRuns([...mk('same'), ...mk('same')], cases), /Duplicate/);
 });
 
 test('the runner refuses to start without explicit consent and builds the three prompts', () => {

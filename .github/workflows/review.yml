@@ -18,9 +18,11 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: node tests/regressions.mjs
-      - run: node --test tests/semantic.test.mjs tests/inspection.test.mjs tests/comparison.test.mjs tests/attack-vectors.test.mjs tests/tool-benchmark.test.mjs review-desk/tests/review.test.cjs
+      - run: node --test tests/semantic.test.mjs tests/inspection.test.mjs tests/comparison.test.mjs tests/attack-vectors.test.mjs tests/tool-benchmark.test.mjs tests/skill-contract.test.mjs tests/agent-benchmark.test.mjs tests/agent-results.test.mjs review-desk/tests/review.test.cjs
       - run: node scripts/build-vector-catalog.mjs --check
       - run: node benchmark/tools/score.mjs --check
+      - run: node benchmark/agent/score.mjs --check
+      - run: node benchmark/agent/score.mjs benchmark/agent/results/ergo-run2.jsonl
       - run: node benchmark/compare.mjs --check
       - name: Verify the standalone archive
         shell: pwsh

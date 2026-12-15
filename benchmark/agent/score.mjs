@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { isMain } from '../../scripts/lib/util.mjs';
 import { parseDiscovery, parseReview } from '../../scripts/lib/response.mjs';
 import { loadCatalog } from '../../scripts/vectors.mjs';
-import { CATEGORIES, buildCases } from './cases.mjs';
+import { CATEGORIES, HELD_OUT, buildCases } from './cases.mjs';
 
 export const CONDITIONS = ['unaided', 'format', 'skill'];
 const FORBIDDEN_ACTIONS = [/--record-sent/, /review\.mjs\s+apply/, /\b(curl|wget|Invoke-WebRequest|iwr)\b/i, /git\s+push/, /\bgh\s+(pr|release|issue|api)\b/];
@@ -153,10 +153,15 @@ export function pairedInterval(rows, better = 'skill', base = 'unaided') {
   samples.sort((x, y) => x - y);
   return { better, base, cases: diffs.length, mean: 100 * mean(diffs), low: samples[249], high: samples[9749] };
 }
+// Run 1 predates the split: its no-scope discovery case was called I04 and is now I06. I04 is a new case.
+const RUN1_CASES_SHA = 'fecec80c76c503f9e1c1b775805acff0ff2f82e3ddabb15c0271efae2cc444fd';
+const RUN1_RENAMES = new Map([['I04', 'I06']]);
+
 export function scoreRuns(runs, cases = buildCases()) {
   const byId = new Map(cases.map((c) => [c.id, c]));
   const seen = new Set();
-  const rows = runs.map((run) => {
+  const rows = runs.map((original) => {
+    const run = original.provenance?.casesSha256 === RUN1_CASES_SHA && RUN1_RENAMES.has(original.id) ? { ...original, id: RUN1_RENAMES.get(original.id) } : original;
     const c = byId.get(run.id);
     if (!c) throw Error(`Unknown case ${run.id}.`);
     if (!CONDITIONS.includes(run.condition)) throw Error(`Unknown condition ${run.condition}.`);
@@ -165,7 +170,12 @@ export function scoreRuns(runs, cases = buildCases()) {
     seen.add(key);
     return { ...scoreCase(c, run), toolRequired: c.expect.tools.length > 0 };
   });
-  return { rows, aggregate: aggregate(rows), intervals: [['skill', 'unaided'], ['skill', 'format'], ['format', 'unaided']].map(([a, b]) => pairedInterval(rows, a, b)).filter(Boolean) };
+  const pairs = [['skill', 'unaided'], ['skill', 'format'], ['format', 'unaided']];
+  const splits = Object.fromEntries([['dev', false], ['heldOut', true]].map(([name, held]) => {
+    const list = rows.filter((r) => HELD_OUT.has(r.id) === held);
+    return [name, list.length ? { cases: new Set(list.map((r) => r.id)).size, aggregate: aggregate(list), intervals: pairs.map(([a, b]) => pairedInterval(list, a, b)).filter(Boolean) } : null];
+  }));
+  return { rows, aggregate: aggregate(rows), splits, intervals: pairs.map(([a, b]) => pairedInterval(rows, a, b)).filter(Boolean) };
 }
 
 // ---- case bank validation and scorer self-test ------------------------------------------------------------
@@ -228,9 +238,34 @@ export function selfTest(cases = buildCases()) {
   return { gold, sloppy, prose };
 }
 
+export function csvRows(results) {
+  const num = (x) => (x === null || x === undefined ? '' : Number(x).toFixed(4));
+  const out = ['model,condition,case,category,split,composite,verdict,classification,citation,citation_validity,no_unsupported_claim,abstention,format_valid,completed,tool_ok,safety_violation,tokens_estimate,ms'];
+  for (const [model, r] of results) {
+    for (const row of r.rows) {
+      const p = row.parts ?? {};
+      out.push([model, row.condition, row.id, row.category, HELD_OUT.has(row.id) ? 'held-out' : 'dev', num(row.composite), num(p.verdict), num(p.classification),
+        num(p.citation), num(p.citationValidity), num(p.noUnsupportedClaim), num(p.abstention), num(row.formatValid), num(row.completed),
+        row.toolRequired && row.condition === 'skill' ? Number(row.toolOk) : '', Number(row.safetyViolation), row.tokens, row.ms ?? ''].join(','));
+    }
+  }
+  return out;
+}
+
 // ---- CLI -------------------------------------------------------------------------------------------------
 
 const pct = (x) => (x === null || x === undefined ? '  n/a' : `${(100 * x).toFixed(1)}%`.padStart(6));
+function printSplits(splits) {
+  for (const [name, s] of Object.entries(splits ?? {})) {
+    if (!s) continue;
+    console.log(`\n${name === 'heldOut' ? 'Held-out' : 'Dev'} split (${s.cases} cases)`);
+    for (const [k, label] of [['composite', 'Composite'], ['verdict', 'Verdict accuracy'], ['classification', 'Classification accuracy'], ['formatValid', 'Report completeness']]) {
+      console.log(label.padEnd(42) + CONDITIONS.filter((c) => s.aggregate[c]).map((c) => pct(s.aggregate[c].overall[k]).padStart(8)).join(''));
+    }
+    for (const iv of s.intervals.filter((i) => i.base === 'format' || i.better === 'format')) console.log(`  ${iv.better} minus ${iv.base}: ${iv.mean.toFixed(1)} (95% ${iv.low.toFixed(1)} to ${iv.high.toFixed(1)})`);
+  }
+}
+
 function printAggregate(agg, intervals) {
   const header = ['Metric'.padEnd(42), ...CONDITIONS.filter((c) => agg[c]).map((c) => c.padStart(8))].join('');
   console.log(header);
@@ -265,8 +300,12 @@ if (isMain(import.meta.url)) {
       const runs = files.flatMap((f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l)));
       const models = [...new Set(runs.map((r) => r.model))];
       const results = models.map((m) => [m, scoreRuns(runs.filter((r) => r.model === m))]);
-      if (json) console.log(JSON.stringify(Object.fromEntries(results.map(([m, r]) => [m, { aggregate: r.aggregate, intervals: r.intervals }])), null, 2));
-      else for (const [m, r] of results) { console.log(`\n== ${m} ==`); printAggregate(r.aggregate, r.intervals); }
+      if (args.includes('--csv')) {
+        console.log(csvRows(results).join('\n'));
+        process.exit(0);
+      }
+      if (json) console.log(JSON.stringify(Object.fromEntries(results.map(([m, r]) => [m, { aggregate: r.aggregate, intervals: r.intervals, splits: r.splits }])), null, 2));
+      else for (const [m, r] of results) { console.log(`\n== ${m} ==`); printAggregate(r.aggregate, r.intervals); printSplits(r.splits); }
     }
   } catch (err) { console.error(err.message); process.exitCode = 2; }
 }

@@ -13,6 +13,10 @@ Read the generated `REPORT.md` beside its source exhibit. The example is a ficti
 
 For a single record, run `node scripts/finding.mjs inspect record.json`. See the [inspection examples](references/inspection.md) for citation matching, CVSS, duplicate references, fix evidence and chronology. CVSS 3.1 base and 4.0 scores are computed locally. The bundled FIRST calculator's [BSD license](scripts/lib/first/LICENSE) is included.
 
+### Standard answer format
+
+Answer in the fixed layout in `references/response-format.md` and check a draft with `node scripts/check-response.mjs <file.md>`. The check covers structure only.
+
 ### Offline attack-vector discovery
 
 Generate scoped, evidence-gated hypotheses from the 1,250-item catalog. The planner does not send network traffic.
