@@ -208,7 +208,9 @@ The [agent benchmark](benchmark/agent/README.md) runs Amazon Ergo as an agent on
 | Attack-vector discovery | 33.3% | 46.7% | **78.2%** |
 | Verdict accuracy | 0.0% | **84.7%** | 81.4% |
 
-Most of the gap over an unaided agent is the answer format. The skill's extra gain over format-only is **+2.1 points (95% interval −1.4 to +6.2), not statistically clear**. The clearest gain is discovery. Verdict accuracy did not improve, and one real gap in the skill is documented. Read the [full results](benchmark/agent/RESULTS.md), including what is still wrong.
+Most of the gap over an unaided agent is the answer format. The skill's extra gain over format-only is **+2.1 points (95% interval −1.4 to +6.2), not statistically clear**. The clearest gain is discovery. Verdict accuracy did not improve in that run. The cause was a missing rule for fix comparisons, which is now fixed.
+
+Five models were then run on the updated skill and 69 cases ([all numbers](benchmark/agent/MODELS.md)). **The effect depends on the model.** Skill minus format-only on the composite: Ergo +5.1, Sonnet +1.5, MiniMax +0.3, Opus −0.7, Haiku −5.1 (−10.2 outside discovery, a clear drop: its answers more often broke the required layout). Only Ergo's held-out gain and Sonnet's no-discovery gain have intervals above zero. Sonnet and Opus refused most attack-vector discovery requests even with an in-scope scope file. Read the [first run's results](benchmark/agent/RESULTS.md), including what is still wrong.
 
 ```sh
 node benchmark/agent/score.mjs --check

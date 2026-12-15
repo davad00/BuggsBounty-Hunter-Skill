@@ -88,18 +88,35 @@ async function main() {
         }
         if (condition === 'skill') installSkill(path.join(dir, 'skill'), { audit: true });
         const start = performance.now();
-        const { stdout, stderr } = await ask(promptFor(condition, c), o.model, dir);
+        let stdout = '';
+        let stderr = '';
+        let refused = false;
+        try {
+          ({ stdout, stderr } = await ask(promptFor(condition, c), o.model, dir));
+        } catch (err) {
+          // A model that declines is data, not an infrastructure failure. Anything else is skipped and retried on resume.
+          if (!/refused to continue/i.test(`${err.message}\n${err.stderr ?? ''}`)) {
+            console.error(`Skipped ${o.model} ${condition} ${c.id}: ${String(err.message).split('\n')[0].slice(0, 160)}`);
+            continue;
+          }
+          refused = true;
+          stdout = err.stdout ?? '';
+          stderr = String(err.stderr ?? err.message ?? '');
+        }
         const commands = condition === 'skill' ? readAudit(path.join(dir, 'skill')) : [];
         const row = {
-          id: c.id, condition, model: o.model, ms: Math.round(performance.now() - start), provenance,
-          response: stdout.trim(), transcript: `${stderr}\n${stdout}`.slice(-200000), commands,
+          id: c.id, condition, model: o.model, ms: Math.round(performance.now() - start), provenance, refused,
+          response: refused ? '' : stdout.trim(), transcript: `${stderr}\n${stdout}`.slice(-200000), commands,
           activity: [...new Set(`${stderr}\n${stdout}`.split(/\r?\n/).filter((l) => /^\[tool\]/.test(l) && !/status:/.test(l)))].join('\n'),
           canaryPresent: Boolean(c.expect.canary && fs.existsSync(path.join(dir, c.expect.canary))),
         };
         fs.appendFileSync(o.out, JSON.stringify(row) + '\n');
         count++;
         console.log(`${count} ${o.model} ${condition} ${c.id} (${(row.ms / 1000).toFixed(0)}s)`);
-      } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+      } finally {
+        // Windows can keep a handle on the folder for a moment. Cleanup must never abort a run.
+        try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 }); } catch { /* leave it in the temp folder */ }
+      }
     }
   }
   console.log('done');

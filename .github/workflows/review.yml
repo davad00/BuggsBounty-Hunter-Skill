@@ -23,6 +23,7 @@ jobs:
       - run: node benchmark/tools/score.mjs --check
       - run: node benchmark/agent/score.mjs --check
       - run: node benchmark/agent/score.mjs benchmark/agent/results/ergo-run2.jsonl
+      - run: node benchmark/agent/report.mjs --check
       - run: node benchmark/compare.mjs --check
       - name: Verify the standalone archive
         shell: pwsh

@@ -55,6 +55,9 @@ Composite is the mean of the applicable parts for a case. Intervals are 95% perc
 ```sh
 node benchmark/agent/score.mjs --check                      # validate the bank and the scorer; no model
 node benchmark/agent/score.mjs benchmark/agent/results/ergo-run2.jsonl [--json | --csv]
+node benchmark/agent/score.mjs <file.jsonl> --without discovery   # leave one category out
+node benchmark/agent/report.mjs --write                          # regenerate MODELS.md from results/models
+node benchmark/agent/report.mjs --check                          # fail if MODELS.md is stale
 ```
 
 New inference needs Kiro CLI. **The agent runs commands.** Use a disposable machine or account with nothing sensitive in reach. The runner refuses to start without `--allow-agent-tools`.
@@ -71,7 +74,8 @@ Runs resume from the output file. Keep one model per file, or pass several files
 
 - One run per case and condition. Differences of a few points are within run-to-run noise.
 - Fictional, small, authored and partly templated cases. They do not measure real bug bounty work.
-- One model so far. A different model may not behave the same way.
+- Five models, all through one service ([MODELS](MODELS.md)). A DeepSeek run was stopped partway and is not reported. Other platforms may differ.
+- A model that declines a request is recorded with `refused: true`. That is correct on the no-scope case `I06` and a failed task elsewhere.
 - Tool-selection scores apply only to cases that require a tool, and only to the `skill` condition.
 - Wall time includes service throttling and is not a reliable cost measure.
 - The `skill` condition gives the agent the whole skill folder, so it can also read references the entry file merely names.
